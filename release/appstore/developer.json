@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "documentation": "README.md",
+  "repository": {
+    "url": "https://github.com/gofractally/appstore"
+  },
+  "releases": [
+    {
+      "version": "bafybeifq6b6cmxt5zoyasld2acq4w2rjvda5ybonlbdox6xyxka7fmo3ey",
+      "label": "Previous release"
+    }
+  ]
+}
