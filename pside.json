@@ -1,0 +1,8 @@
+{
+  "name": "App Store",
+  "entry": "ui/src/main.tsx",
+  "selfHost": {
+    "format": 1,
+    "app": "appstore"
+  }
+}
