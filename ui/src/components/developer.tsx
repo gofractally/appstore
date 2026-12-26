@@ -80,6 +80,9 @@ function Description({ entry, selectType, types }: { entry: Method | ApiType; se
     return <div className="dev-definition">
         <pre>{value(entry.signature)}</pre>
         {entry.description && <Markdown text={entry.description} />}
+        {entry.auth && <><h4>Who can call</h4><Markdown text={entry.auth} /></>}
+        {entry.emits && <><h4>Notifications</h4><Markdown text={entry.emits} /></>}
+        {entry.example && <><h4>Example</h4><pre>{entry.example}</pre></>}
         {"parameters" in entry && <>
             {entry.parameters.length > 0 && <>
                 <h4>Parameters</h4>
