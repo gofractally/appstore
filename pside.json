@@ -4,5 +4,6 @@
   "selfHost": {
     "format": 1,
     "app": "appstore"
-  }
+  },
+  "typescript": "strict"
 }

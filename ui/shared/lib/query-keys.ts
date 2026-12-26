@@ -1,8 +1,7 @@
 import type { Account } from "./validation/account";
 
 type QueryKeyGenerator<Prefix extends string = string> = (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ...args: any[]
+    ...args: never[]
 ) => readonly [prefix: Prefix, ...specifiers: unknown[]];
 
 export type OptionalAccount = Account | undefined | null;

@@ -7,7 +7,7 @@ This is the catalog that Home uses to discover apps on a Psibase network. Each l
 1. [The React view](ui/src/main.tsx) opens the client plugin. [Typed queries](ui/src/queries) describe the data the page needs. The plugin publishes updated results when the catalog, reviews or signed-in account change.
 2. [The client plugin](client-plugin/src/lib.rs) turns requests such as adding an app into actions for the active account. Its [live data model](client-plugin/src/live.rs) defines what the view can read.
 3. [The service](service/src/lib.rs) checks the sender and records listings, reviews and account choices. [The query service](query-service/src/lib.rs) reads the catalog and serves listing assets.
-4. A publisher stages a release in Files. The [approval page](approval/approve.js) asks the store plugin to identify the requesting app and the proposed release. A changed folder must be reviewed again.
+4. A publisher stages a release in Files. The [approval page](approval/approve.ts) asks the store plugin to identify the requesting app and the proposed release. A changed folder must be reviewed again.
 5. [The Developer tab](ui/src/components/developer.tsx) opens the selected content ID in [PsiDE](https://github.com/gofractally/pside). That keeps a historical source review on the selected version when a newer version appears.
 
 See [the store specification](STORE.md) for listing fields, publication and account permissions.

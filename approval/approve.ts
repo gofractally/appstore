@@ -2,20 +2,31 @@
 // caller, account, path and content. It checks those again on the retry.
 import { clientPlugin } from "/common/common-lib.js";
 
-const plugin = clientPlugin();
-const el = (id) => document.getElementById(id);
+import type { Methods } from "@psibase/appstore";
+
+type Decisions = Pick<Methods, "installation_request" | "answer_install" | "answer_release" | "answer_listing">;
+const plugin = clientPlugin<Decisions>();
+function el(id: "allow" | "deny"): HTMLButtonElement;
+function el(id: string): HTMLElement;
+function el(id: string) {
+    const node = document.getElementById(id);
+    if (!node) throw new Error("Missing approval element " + id);
+    if ((id === "allow" || id === "deny") && !(node instanceof HTMLButtonElement))
+        throw new Error("Invalid approval control " + id);
+    return node;
+}
 const params = new URLSearchParams(location.search);
 const id = params.get("request");
 const user = params.get("user");
 let active = true;
 
-function finish(message) {
+function finish(message: string) {
     active = false;
     el("request").hidden = true;
     el("status").textContent = message;
 }
-function failed(error) {
-    if (active) finish(error.message || "Open the release request again.");
+function failed(error: unknown) {
+    if (active) finish(error instanceof Error && error.message || "Open the release request again.");
 }
 
 async function openRequest() {
@@ -58,11 +69,11 @@ async function openRequest() {
         el("allow").textContent = "Install and publish";
     }
 
-    async function decide(allow) {
+    async function decide(allow: boolean) {
         if (!active || el("allow").disabled) return;
         el("allow").disabled = el("deny").disabled = true;
         el("status").textContent = "Saving your decision…";
-        await plugin.callAs(row.account, hashes.length ? "answer_install" : listing ? "answer_listing" : "answer_release", { id, allow });
+        await plugin.callAs(row.account, hashes.length ? "answer_install" : listing ? "answer_listing" : "answer_release", { id: row.id, allow });
         if (active) finish(allow ? "Approved once. Return to the requesting app to check publication." : "Declined.");
     }
     el("deny").onclick = () => decide(false).catch(failed);

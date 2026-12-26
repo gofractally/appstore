@@ -15,7 +15,7 @@ import "./store.css";
 import { App } from "./app";
 
 // This page's own app's client plugin: nothing here names a service.
-const plugin = clientPlugin<Methods>() as unknown as StorePlugin;
+const plugin: StorePlugin = clientPlugin<Methods>();
 
 createRoot(document.getElementById("root")!).render(
     <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">

@@ -3,7 +3,8 @@
 // shown is the answer of one of its live queries (the records below, as the
 // plugin declares them), and each of the page's commands is one of these
 // methods. Nothing else is asked of anything.
-import type { ClientPluginState } from "@psibase/common-lib";
+import type { ClientPlugin } from "@psibase/common-lib";
+import type { Methods as PluginMethods } from "@psibase/appstore";
 
 /** An app as a card shows it. Every text in it is the developer's: text, never markup. */
 export type Card = {
@@ -57,24 +58,8 @@ export type AppPage = {
  * SHOWS is a live query's answer (lib/live.ts, src/queries); nothing is read
  * by a call.
  */
-export type Methods = {
-    add: { args: { account: string }; result: string };
-    remove: { args: { account: string }; result: string };
-    review: { args: { account: string; stars: number; text: string }; result: string };
-    remove_review: { args: { account: string }; result: string };
-};
-
-/** One answer of a live query, as the page's host hands it on: the answer's bytes are read by the query's own reader. */
-export type LiveItem = { block: number; pending: boolean; followed: boolean; answer: Uint8Array };
-
-export interface StorePlugin {
-    call<K extends keyof Methods>(method: K, args: Methods[K]["args"]): Promise<Methods[K]["result"]>;
-    /** Opens a live query (the bytes of a prepared request); returns what lets go of it. */
-    live(query: Uint8Array, onItem: (item: LiveItem) => void, onEnd?: (error?: string) => void): () => void;
-    state(): ClientPluginState;
-    onState(handler: (state: ClientPluginState) => void): () => void;
-    onSession(handler: (state: ClientPluginState) => void): () => void;
-}
+export type Methods = Pick<PluginMethods, "add" | "remove" | "review" | "remove_review">;
+export type StorePlugin = Pick<ClientPlugin<Methods>, "call" | "live" | "state" | "onState" | "onSession">;
 
 /** The front page shows 24 cards, and 24 more at each "Show more". */
 export const PAGE_SIZE = 24;
