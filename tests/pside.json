@@ -1,0 +1,29 @@
+{
+  "entry": "tests/web.ts",
+  "imports": {
+    "./sdk/account-codec.mjs": "tests/psio/account-codec.mjs",
+    "./sdk/live-host.mjs": "tests/app-host.ts",
+    "@/": "ui/src/",
+    "@/generated/app.pql": "tests/fake-queries.ts",
+    "@/generated/apps.pql": "tests/fake-queries.ts",
+    "@/generated/categories.pql": "tests/fake-queries.ts",
+    "@/generated/featured.pql": "tests/fake-queries.ts",
+    "@/generated/reviews.pql": "tests/fake-queries.ts",
+    "@shared/": "ui/shared/",
+    "@shared/components/account-menu": "tests/app-host.ts",
+    "@shared/hooks/use-connect-account": "tests/app-host.ts",
+    "@shared/shadcn/ui/sonner": "tests/app-host.ts",
+    "class-variance-authority": "tests/vendor/style.mjs",
+    "clsx": "tests/vendor/style.mjs",
+    "lucide-react": "tests/vendor/icons.mjs",
+    "radix-ui": "tests/vendor/style.mjs",
+    "tailwind-merge": "tests/vendor/style.mjs"
+  },
+  "preamble": {
+    "ui/src/lib/live.ts": "import {setTimeout,clearTimeout} from \"../../../tests/clock\";",
+    "ui/src/app.tsx": "import {window} from \"../../tests/navigation\"; import {setTimeout,clearTimeout} from \"../../tests/clock\";"
+  },
+  "queries": "ui/src/queries",
+  "schema": "tests/schema.pql-schema",
+  "generated": "ui/src/generated"
+}

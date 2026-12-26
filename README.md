@@ -2,6 +2,12 @@
 
 This is the catalog that Home uses to discover apps on a Psibase network. Each listing identifies a published folder. The Developer tab lets you inspect a release, read its API documentation and open its exact source in PsiDE.
 
+## Run this checkout’s tests
+
+In a version of PsiDE with the **Tests** view, choose **Open from GitHub** and enter **gofractally/appstore**. On Mac, choose **Clone with Git**. From the editor, open **Tests**, select this checkout under **Workspace** and choose **Run all**. Choose **Discover** to run an individual suite or case. PsiDE reads [the test manifest](tests/pside.json) and the tests from this checkout. No example bundle or deployment is required.
+
+The 58 cases exercise the App Store UI and live-query readers using local data. See [the test setup](tests/README.md).
+
 ## Follow a request
 
 1. [The React view](ui/src/main.tsx) opens the client plugin. [Typed queries](ui/src/queries) describe the data the page needs. The plugin publishes updated results when the catalog, reviews or signed-in account change.
