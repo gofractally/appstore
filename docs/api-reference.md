@@ -337,7 +337,7 @@ Public update to the network’s default dock. Recalculate each account’s own 
 
 ### list_into
 
-`list_into(tx: Option<u64>, account: String, folder_id: Vec<u8>, listing: Listing)`
+`list_into(tx: Option<u64>, account: String, folder_id: [u8; 36], listing: Listing)`
 
 From the originating plugin, request a one-time review in App Store. Pass an empty transaction option before opening a transaction. Retry the same preflight after the decision, then pass the transaction handle to append a strict listing. The device matches the release ID. The chain action lists the site at /site when it runs.
 

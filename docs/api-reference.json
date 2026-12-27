@@ -376,7 +376,7 @@
       }
     },
     "schema/client-api.json": {
-      "sha256": "e1af196cb919dba0178b191bb7d6a52948f3bf3c391d2abfcec5e469529bf185",
+      "sha256": "5b2b3842d1e283c8c1c606514ef158f5a2725bacf87bde51ddf92a2ebc8e394a",
       "entries": {
         "Client/appstore/list_into": {
           "description": "From the originating plugin, request a one-time review in App Store. Pass an empty transaction option before opening a transaction. Retry the same preflight after the decision, then pass the transaction handle to append a strict listing. The device matches the release ID. The chain action lists the site at /site when it runs.",
@@ -776,7 +776,7 @@
     "schema/appstore.json": "731f669f2875fee0250200697be20eb0615665434ad0367face3fc0bdce61b7b",
     "schema/schema.graphql": "88ac8e75d2bb50301dbca341e2e9047d7f6ecec65c01ff704666990f536d97ba",
     "schema/appstore+1.json": "2940e6a1fbcb0e02ebeb1bb0a5b535fb71af1cfae8b8b654cd9f1ecad9c808d2",
-    "schema/client-api.json": "e1af196cb919dba0178b191bb7d6a52948f3bf3c391d2abfcec5e469529bf185",
+    "schema/client-api.json": "5b2b3842d1e283c8c1c606514ef158f5a2725bacf87bde51ddf92a2ebc8e394a",
     "schema/live.bin": "fe4d535e1c4939c3d4838aa1484a62fcbd28c2a0fde251dd38ad1ec567213dcc",
     "schema/live.graphql": "a48316b4e9262985903caf1e1ac0020d59916b82e5b1000ee21b6e9b702aee9c",
     "schema/client.json": "57517f768bcaa83af456734546262a05a0893d2f8a501bc85e15bb2d55e8e54e",
