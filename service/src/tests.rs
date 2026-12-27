@@ -2,6 +2,14 @@
 //! store's index and when a row stops being shown, adding and removing,
 //! the pre-added apps, and what the queries and the picture door give
 //! out (and to whom).
+//!
+//! AN APP'S SITE IS PUBLISHED HERE AS A TOOL PUBLISHES IT
+//! (gofractally/psibase#3374): whatever makes `/site` of an account's
+//! files name a folder (`upload` to that path, the file store's `deploy`)
+//! is followed by `publish`, the account's own code entry and the file
+//! store's follow in one transaction. The file store serves as an
+//! account's `site` the folder its entry names and no path, and the bytes
+//! of a listing's files are asked of it under that name.
 
 #![allow(non_snake_case)]
 
@@ -40,9 +48,8 @@ fn chunks_of(bytes: &[u8]) -> Vec<([u8; 32], u32)> {
         .collect()
 }
 
-fn store(chain: &Chain, who: AccountNumber, bytes: &[u8]) -> Cid {
+fn store(chain: &Chain, who: AccountNumber, bytes: &[u8], tier: u8) -> Cid {
     let chunks = chunks_of(bytes);
-    // (The replicated tier: where pages are kept, and what no transaction reads.)
     for ((hash, _), data) in chunks
         .iter()
         .zip(bytes.chunks(CHUNK.max(1)).chain([&[][..]]))
@@ -53,7 +60,7 @@ fn store(chain: &Chain, who: AccountNumber, bytes: &[u8]) -> Cid {
                     hash: *hash,
                     data: data.to_vec(),
                 }],
-                core::REPLICATED,
+                tier,
             )
             .get()
             .unwrap();
@@ -73,7 +80,12 @@ fn store(chain: &Chain, who: AccountNumber, bytes: &[u8]) -> Cid {
 fn upload(chain: &Chain, who: AccountNumber, path: &str, files: &[(&str, &[u8])]) -> String {
     let mut list = Vec::new();
     for (name, bytes) in files {
-        let cid = store(chain, who, bytes);
+        let tier = if matches!(*name, "server/service.wasm" | "server/query.wasm") {
+            core::OBJECTIVE
+        } else {
+            core::REPLICATED
+        };
+        let cid = store(chain, who, bytes, tier);
         list.push((name.to_string(), cid, core::file_link(&chunks_of(bytes)).1));
     }
     let folders = core::build_folders(&list, &[]).unwrap();
@@ -96,7 +108,41 @@ fn upload(chain: &Chain, who: AccountNumber, path: &str, files: &[(&str, &[u8])]
         .setPath(path.into(), id.clone())
         .get()
         .unwrap();
+    if path == "/site" {
+        publish(chain, who, &id);
+    }
     id
+}
+
+/// PUBLISHES the folder `id` as `who`'s pages, with the actions a tool
+/// sends once it has made `/site` name that folder
+/// (`psibase::publish_actions`, in one transaction): the account's own
+/// code entry names the folder, then the file store follows the entry.
+fn publish(chain: &Chain, who: AccountNumber, id: &str) {
+    let id = psibase::files_format::Cid::parse(id).expect("the id of a folder");
+    let mut trx = Transaction {
+        tapos: Default::default(),
+        actions: publish_actions(who, &id).to_vec(),
+        claims: vec![],
+    };
+    chain.fill_tapos(&mut trx, 2);
+    let trace = chain.push(&SignedTransaction {
+        transaction: psio::pssz::Nested::new(&trx).unwrap(),
+        proofs: Default::default(),
+        subjectiveData: None,
+    });
+    assert_eq!(trace.error_text(), None, "publishing the site of {who}");
+}
+
+/// The file store's `deploy` of the app folder at `path` (its site only),
+/// and then that folder published (`publish`), as the deploy tool sends
+/// the two.
+fn deploy_site(chain: &Chain, app: AccountNumber, path: &str, id: &str) {
+    ipfs::Wrapper::push_from(chain, app)
+        .deploy(path.into(), Vec::new(), true)
+        .get()
+        .unwrap();
+    publish(chain, app, id);
 }
 
 /// A release of an app: its folder at `path`, deployed (its site only).
@@ -117,10 +163,7 @@ fn deploy(chain: &Chain, app: AccountNumber, path: &str, page: &str, listing: bo
         files.push(("psibase.json", br#"{"account":"bare"}"#));
     }
     let id = upload(chain, app, path, &files);
-    ipfs::Wrapper::push_from(chain, app)
-        .deploy(path.into(), Vec::new(), true)
-        .get()
-        .unwrap();
+    deploy_site(chain, app, path, &id);
     id
 }
 
@@ -176,6 +219,283 @@ fn apps(chain: &Chain, names: &[&str]) -> Vec<AccountNumber> {
             account
         })
         .collect()
+}
+
+#[psibase::test_case(packages("AppStore", "AuthSig", "VerifyR1", "AuthDelegate", "Packages"))]
+fn a_failed_listing_rolls_back_a_signed_code_and_site_publication(
+    chain: psibase::Chain,
+) -> Result<(), psibase::Error> {
+    signed_publication(chain, true)
+}
+
+#[psibase::test_case(packages("AppStore", "AuthSig", "VerifyR1"))]
+fn a_failed_listing_rolls_back_a_primary_service_without_schema_or_delegate(
+    chain: psibase::Chain,
+) -> Result<(), psibase::Error> {
+    signed_publication(chain, false)
+}
+
+fn signed_publication(chain: Chain, with_query: bool) -> Result<(), psibase::Error> {
+    use p256::ecdsa::{signature::hazmat::PrehashSigner, Signature, SigningKey};
+    use p256::pkcs8::EncodePublicKey;
+    use psibase::services::{
+        accounts, auth_delegate, auth_sig, common_api, http_server, packages, setcode,
+    };
+
+    let app = account!("todo");
+    let query = app.with_subaccount(Subaccount(1));
+    chain.new_account(app)?;
+    for folder in ["/apps", "/apps/pside"] {
+        ipfs::Wrapper::push_from(&chain, app)
+            .mkdir(folder.into())
+            .get()?;
+    }
+
+    struct Release {
+        path: &'static str,
+        name: &'static str,
+        id: Cid,
+        hashes: [[u8; 32]; 2],
+        schemas: [ServiceSchema; 2],
+    }
+    let stage = |path, build, name: &'static str| {
+        let schema = |target| {
+            let mut schema = common_api::Wrapper::actions_schema();
+            schema.service = target;
+            if build == 2 {
+                schema
+                    .actions
+                    .insert("preview".into(), schema.actions["serveSys"].clone());
+            }
+            schema
+        };
+        let schemas = [schema(app), schema(query)];
+        let module = |role| {
+            let reply = psio::to_pssz(&None::<HttpReply>);
+            assert!(reply.len() < 64);
+            let len = reply.len() as u8;
+            let mut wasm = b"\0asm\x01\0\0\0\x01\x13\x03\x60\x02\x7f\x7f\0\x60\x01\x7f\x01\x7f\x60\x05\x7e\x7e\x7e\x7f\x7f\0\x02\x11\x01\x03env\x09setRetval\0\0\x03\x03\x02\x01\x02\x05\x03\x01\0\x01\x07\x23\x03\x06memory\x02\0\x0dpsibase_alloc\0\x01\x06called\0\x02\x0a\x10\x02\x05\0A\x80\x08\x0b\x08\0A\0A".to_vec();
+            wasm.extend([len, 0x10, 0, 0x0b, 0x0b, len + 6, 1, 0, 0x41, 0, 0x0b, len]);
+            wasm.extend(reply);
+            wasm.extend([0, 3, 2, role, b'0' + build]);
+            wasm
+        };
+        let service = module(b's');
+        let server = module(b'q');
+        let profile =
+            format!(r#"{{"name":"{name}","summary":"Publication test","category":"tools"}}"#);
+        let mut content: Vec<(&str, &[u8])> = vec![
+            ("psibase.json", MANIFEST.as_bytes()),
+            ("server/service.wasm", &service),
+            ("site/index.html", name.as_bytes()),
+            ("profile.json", profile.as_bytes()),
+        ];
+        let [primary_schema, query_schema] = schemas.each_ref().map(psio::to_ijson);
+        if with_query {
+            content.push(("server/query.wasm", &server));
+            content.push(("server/service.schema.json", primary_schema.as_bytes()));
+            content.push(("server/query.schema.json", query_schema.as_bytes()));
+        }
+        let folder = upload(&chain, app, path, &content);
+        Release {
+            path,
+            name,
+            id: Cid::parse(&folder).unwrap(),
+            hashes: [service, server].map(|wasm| core::sha256(&code_not_compressed(&wasm))),
+            schemas,
+        }
+    };
+    let old = stage("/apps/pside/old", 1, "release A");
+    let new = stage("/apps/pside/new", 2, "release B");
+    for i in 0..2 {
+        assert_ne!(old.hashes[i], new.hashes[i]);
+        assert_ne!(old.schemas[i], new.schemas[i]);
+    }
+    assert_ne!(old.id, new.id);
+    let key = SigningKey::from_bytes((&[19u8; 32]).into()).unwrap();
+    let active = SigningKey::from_bytes((&[20u8; 32]).into()).unwrap();
+    let spec = |key: &SigningKey| {
+        let public = key.verifying_key().to_public_key_der().unwrap();
+        auth_sig::KeySpec::of(public.as_bytes().to_vec().into())
+    };
+    auth_sig::Wrapper::push_from(&chain, app)
+        .setKeys(spec(&key), spec(&active))
+        .get()?;
+    let owner = auth_sig::Wrapper::push_from(&chain, app)
+        .getRecord(app)
+        .get()?
+        .unwrap()
+        .owner;
+    let checker = allowed_verifiers(&owner.key.0)
+        .iter()
+        .copied()
+        .find(|account| chain.code_id_of(*account) == Some(owner.verifier))
+        .unwrap();
+    accounts::Wrapper::push_from(&chain, app)
+        .setAuthServ(auth_sig::SERVICE)
+        .get()?;
+    chain.finish_block();
+
+    let publish = |release: &Release, id: &Cid, category: &str| {
+        chain.start_block();
+        let path = release.path;
+        let name = release.name;
+        let files = ipfs::Wrapper::pack_from(app);
+        let code = setcode::Wrapper::pack_from(app);
+        let mut actions = Vec::new();
+        let mut modules = vec![ipfs::CodeFile {
+            sub: 0,
+            name: "server/service.wasm".into(),
+        }];
+        if with_query {
+            let delegate = auth_delegate::Wrapper::pack_from(app);
+            modules.push(ipfs::CodeFile {
+                sub: 1,
+                name: "server/query.wasm".into(),
+            });
+            actions.extend([
+                accounts::Wrapper::pack_from(app).preapproveAcc(query),
+                delegate.newAccount(query, app, accounts::NewAccountMode::MatchExisting),
+                http_server::Wrapper::pack_from(app).registerServer(query),
+                code.authCode(app, release.hashes[0], 0, 0),
+                code.authCode(query, release.hashes[1], 0, 0),
+                files.deploy(path.into(), std::mem::take(&mut modules), false),
+                packages::Wrapper::pack_from(app).setSchema(release.schemas[0].clone()),
+                delegate.actAs(
+                    query,
+                    vec![packages::Wrapper::pack_from(query).setSchema(release.schemas[1].clone())],
+                ),
+            ]);
+        } else {
+            actions.push(code.authCode(app, release.hashes[0], 0, 0));
+        }
+        actions.extend([
+            code.setEntry(app, SITE_KIND, id.digest),
+            files.setPathIf(path.into(), id.to_string(), Some(id.to_string())),
+            files.deploy(path.into(), modules, true),
+            files.followEntry(app),
+            Wrapper::pack_from(app).list(
+                "/site".into(),
+                name.into(),
+                "Publication test".into(),
+                category.into(),
+            ),
+        ]);
+        let mut tx = Transaction {
+            tapos: Default::default(),
+            actions,
+            claims: vec![key_claim(owner.verifier, &owner.key.0)],
+        };
+        chain.fill_tapos(&mut tx, 2);
+        tx.tapos.claimBudget = chain.signature_budget(&[checker]);
+        let bytes = psio::to_pssz(&tx);
+        let signature: Signature = key.sign_prehash(&chain.signed_hash(&bytes)).unwrap();
+        let proof = signature
+            .normalize_s()
+            .unwrap_or(signature)
+            .to_bytes()
+            .to_vec();
+        let trace = chain.push(&SignedTransaction {
+            transaction: psio::pssz::Nested::unchecked(bytes),
+            proofs: vec![proof.into()],
+            subjectiveData: None,
+        });
+        chain.finish_block();
+        trace
+    };
+
+    let check = |release: &Release| {
+        let id = &release.id;
+        let name = release.name;
+        for (i, target) in [app, query]
+            .into_iter()
+            .take(if with_query { 2 } else { 1 })
+            .enumerate()
+        {
+            let code = chain
+                .kv_get::<CodeRow, _>(CodeRow::DB, &code_key(target))
+                .unwrap()
+                .unwrap();
+            assert_eq!(code.codeHash, release.hashes[i]);
+            if !with_query {
+                continue;
+            }
+            let installed = packages::Wrapper::push(&chain)
+                .getSchema(target)
+                .get()
+                .unwrap()
+                .unwrap();
+            assert_eq!(installed, release.schemas[i]);
+        }
+        if with_query {
+            assert_eq!(
+                auth_delegate::Wrapper::push(&chain)
+                    .getOwner(query)
+                    .get()
+                    .unwrap(),
+                Some(app)
+            );
+            assert_eq!(
+                http_server::Wrapper::push(&chain)
+                    .getServer(app)
+                    .get()
+                    .unwrap(),
+                Some(query)
+            );
+        }
+        let entry_key = psio::to_key(&code_entries_key(app));
+        let entry = chain.kv_get_bytes(DbId::Native, &entry_key).unwrap();
+        assert_eq!(
+            CodeEntriesRow::canonical(&entry_key, &entry)
+                .unwrap()
+                .entry(SITE_KIND),
+            Some(&id.digest)
+        );
+        let retained = chain
+            .open::<_, ipfs::tables::PublishedTable>()
+            .get_index_pk()
+            .get(&app)
+            .unwrap();
+        assert_eq!(retained.folder, id.digest);
+        let card = row(&chain, app).unwrap();
+        assert_eq!(card.folder, "/site");
+        assert_eq!(card.name, name);
+        assert_eq!(card.folder_id, id.to_string());
+        assert_eq!(card.site_id, id.to_string());
+        let stored = chain
+            .get(ipfs::Wrapper::SERVICE, "/@todo/site/site/index.html")
+            .unwrap();
+        assert_eq!(stored.status, 200);
+        assert_eq!(&stored.body[..], name.as_bytes());
+        let reply = chain.get(app, "/").unwrap();
+        assert_eq!(
+            reply.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&reply.body)
+        );
+        assert_eq!(&reply.body[..], name.as_bytes());
+        assert_eq!(
+            reply
+                .headers
+                .iter()
+                .find(|h| h.matches("Psibase-Site-Version"))
+                .unwrap()
+                .value
+                .to_string_lossy(),
+            id.to_string()
+        );
+        card
+    };
+    publish(&old, &old.id, "tools").ok()?;
+    let original = check(&old);
+    publish(&new, &old.id, "tools").match_error(core::CHANGED_SINCE_READ)?;
+    assert_eq!(check(&old), original);
+    publish(&new, &new.id, "unknown-category").match_error("not a category of the store")?;
+    assert_eq!(check(&old), original);
+    publish(&new, &new.id, "tools").ok()?;
+    check(&new);
+    Ok(())
 }
 
 #[psibase::test_case(packages("AppStore"))]
@@ -656,7 +976,7 @@ fn the_queries_give_cards_a_page_and_pictures_and_say_how_each_account_is_contro
         (200, "image/jpeg", PNG)
     );
     // An icon that is not drawing only is not shown at all: the card has its letter.
-    upload(
+    let rel_2 = upload(
         &chain,
         tally,
         "/rel-2",
@@ -666,9 +986,7 @@ fn the_queries_give_cards_a_page_and_pictures_and_say_how_each_account_is_contro
             ("appstore/img/banner.svg", ICON),
         ],
     );
-    ipfs::Wrapper::push_from(&chain, tally)
-        .deploy("/rel-2".into(), Vec::new(), true)
-        .get()?;
+    deploy_site(&chain, tally, "/rel-2", &rel_2);
     assert_eq!(list(&chain, tally, "/site", "Tally", "money"), "");
     chain.finish_block();
     let cards = ask(
@@ -751,11 +1069,8 @@ fn a_key_types_signer_is_served_from_the_folder_it_listed_and_from_no_other_and_
             ("profile.json", PROFILE.as_bytes()),
         ];
         all.extend_from_slice(files);
-        upload(&chain, app, path, &all);
-        ipfs::Wrapper::push_from(&chain, app)
-            .deploy(path.into(), Vec::new(), true)
-            .get()
-            .unwrap();
+        let id = upload(&chain, app, path, &all);
+        deploy_site(&chain, app, path, &id);
     };
     // keya: the module as it is, a vectors file beside it (which the store
     // does not serve), and files of the same names deeper in the folder,
@@ -953,7 +1268,7 @@ fn a_signer_module_is_served_up_to_one_mebibyte_and_not_a_byte_over(
         (who[3], "signer.wasm.br", &packed_over, None),
     ];
     for (app, name, stored, _) in cases {
-        upload(
+        let id = upload(
             &chain,
             app,
             "/rel-1",
@@ -964,10 +1279,7 @@ fn a_signer_module_is_served_up_to_one_mebibyte_and_not_a_byte_over(
                 (name, stored),
             ],
         );
-        ipfs::Wrapper::push_from(&chain, app)
-            .deploy("/rel-1".into(), Vec::new(), true)
-            .get()
-            .unwrap();
+        deploy_site(&chain, app, "/rel-1", &id);
         assert_eq!(list(&chain, app, "/site", "A key type", "network"), "");
     }
     chain.finish_block();
@@ -2464,285 +2776,4 @@ fn the_lists_in_the_events_are_within_what_they_declare() {
     assert!(pre.len() <= 4 + 8 * crate::MAX_PRE_ADDED + 4);
     assert!(pre.len() <= psibase::MAX_UI_EVENT_DATA);
     assert_eq!(AppStoreUi::MASK, 0b11111);
-}
-
-#[psibase::test_case(packages("AppStore"))]
-fn release_requires_the_owner_and_exact_staged_folder(
-    chain: psibase::Chain,
-) -> Result<(), psibase::Error> {
-    let accounts = apps(&chain, &["todo", "other"]);
-    let (app, other) = (accounts[0], accounts[1]);
-    let folder = "/todo-1.2";
-    let owner = Wrapper::push_from(&chain, app);
-    let id = upload(&chain, app, folder, &[("site/index.html", b"one")]);
-    let missing = Wrapper::push_from(&chain, other);
-    // Knowing a staging path and its CID does not grant control of the site.
-    assert!(error!(missing.release(folder.into(), id.clone())).contains("no such release folder"));
-    assert!(error!(ipfs::Wrapper::push_from(&chain, other).releaseSite(
-        app,
-        folder.into(),
-        id.clone()
-    ))
-    .contains("only App Store"));
-    // Even App Store cannot publish a folder on its own initiative.
-    assert!(error!(ipfs::Wrapper::push_from(&chain, STORE).releaseSite(
-        app,
-        folder.into(),
-        id.clone()
-    ))
-    .contains("missing owner's"));
-    for path in [
-        "/site",
-        "/apps",
-        "/",
-        "//todo-1.2",
-        "todo-1.2",
-        "/todo-1.2/",
-        "/nested/release",
-        "/..",
-        "/.hidden",
-        "/bad\\name",
-    ] {
-        assert!(error!(owner.release(path.into(), id.clone())).contains("invalid release folder"));
-    }
-    assert!(error!(owner.release(folder.into(), String::new())).contains("expected a folder"));
-    let empty = ipfs::Wrapper::push_from(&chain, app)
-        .putFolder(vec![])
-        .get()?;
-    ipfs::Wrapper::push_from(&chain, app)
-        .setPath("/empty".into(), empty.clone())
-        .get()?;
-    assert!(error!(owner.release("/empty".into(), empty)).contains("empty release"));
-    let actual = upload(&chain, app, folder, &[("site/index.html", b"two")]);
-    assert!(error!(owner.release(folder.into(), id)).contains("release folder changed"));
-    let read = |who, path: &str| {
-        r_ipfs::Wrapper::push(&chain)
-            .resolve(who, path.into(), String::new())
-            .get()
-            .unwrap()
-            .map(|r| r.handle)
-    };
-    assert_eq!(read(app, "site"), None);
-    assert_eq!(read(other, "site"), None);
-    assert_eq!(read(app, folder), Some(actual.clone()));
-    owner.release(folder.into(), actual.clone()).get()?;
-    assert_eq!(read(app, "site"), Some(actual.clone()));
-    assert_eq!(read(app, folder), Some(actual));
-    assert_eq!(read(other, "site"), None);
-    assert!(row(&chain, app).is_none());
-    Ok(())
-}
-
-#[psibase::test_case(packages("AppStore"))]
-fn release_refreshes_only_an_active_site_listing(
-    chain: psibase::Chain,
-) -> Result<(), psibase::Error> {
-    let app = apps(&chain, &["todo"])[0];
-    let owner = Wrapper::push_from(&chain, app);
-    let first = deploy(&chain, app, "/first", "one", true);
-    assert_eq!(list(&chain, app, "/site", "To do", "productivity"), "");
-    let before = row(&chain, app).unwrap();
-    // Even a release containing a server file only changes the site. This
-    // file is deliberately not valid code and cannot be installed.
-    let id = upload(
-        &chain,
-        app,
-        "/second",
-        &[
-            ("site/index.html", b"two"),
-            ("server/service.wasm", b"invalid"),
-            ("profile.json", PROFILE.as_bytes()),
-        ],
-    );
-    assert!(
-        error!(owner.release("/second".into(), first.clone())).contains("release folder changed")
-    );
-    assert_eq!(row(&chain, app), Some(before.clone()));
-    let site = || {
-        r_ipfs::Wrapper::push(&chain)
-            .resolve(app, "site".into(), "".into())
-            .get()
-            .unwrap()
-            .unwrap()
-            .handle
-    };
-    assert_eq!(site(), first);
-    chain.start_block_after(Seconds::from_ticks(100).into());
-    owner.release("/second".into(), id.clone()).get()?;
-    let after = row(&chain, app).unwrap();
-    assert_eq!(site(), id);
-    assert!(after.updated > before.updated);
-    assert_eq!(
-        after,
-        Listing {
-            site_id: id.clone(),
-            folder_id: id.clone(),
-            updated: after.updated,
-            ..before
-        }
-    );
-    owner.release("/second".into(), id.clone()).get()?;
-    assert_eq!(row(&chain, app), Some(after.clone()));
-    // Direct Files deployment remains possible. A later App Store release
-    // does not republish an already stale listing.
-    ipfs::Wrapper::push_from(&chain, app)
-        .deploy("/first".into(), vec![], true)
-        .get()?;
-    let third = upload(&chain, app, "/third", &[("site/index.html", b"three")]);
-    owner.release("/third".into(), third.clone()).get()?;
-    assert_eq!(site(), third);
-    assert_eq!(row(&chain, app), Some(after));
-    assert!(owner.refresh(app).get()?);
-    assert!(row(&chain, app).is_none());
-    Ok(())
-}
-
-#[psibase::test_case(packages("AppStore"))]
-fn release_from_app_storage_still_needs_the_owners_exact_approval(
-    chain: psibase::Chain,
-) -> Result<(), psibase::Error> {
-    let accounts = apps(&chain, &["todo", "pside"]);
-    let (owner, editor) = (accounts[0], accounts[1]);
-    let files = ipfs::Wrapper::push_from(&chain, owner);
-    let app = Wrapper::push_from(&chain, owner);
-    let old = deploy(&chain, owner, "/first", "original", true);
-    let site = || {
-        r_ipfs::Wrapper::push(&chain)
-            .resolve(owner, "site".into(), String::new())
-            .get()
-            .unwrap()
-            .unwrap()
-            .handle
-    };
-    let version = "preview-42";
-    let staged = "/apps/pside/preview-42";
-    let next = upload(&chain, owner, "/upload", &[("site/index.html", b"second")]);
-    // Exactly what the Files plugin does when storing on the editor's behalf.
-    assert!(error!(files.setAppPath(editor, version.into(), next.clone())).contains("no grant"));
-    files.grant(editor, 100_000).get()?;
-    files
-        .setAppPath(editor, version.into(), next.clone())
-        .get()?;
-    assert_eq!(site(), old);
-    for path in [
-        "/apps/pside",
-        "/apps/pside/",
-        "/apps/pside/../x",
-        "/apps/../x",
-        "/apps//preview",
-        "/apps/pside//preview",
-        "/apps/pside/preview/more",
-        "/apps/_name/x",
-        "/apps/pside+1/x",
-        "/apps/#0000000000000000/x",
-        "/apps/my--app/x",
-        "/apps/PSIDE/x",
-        "/apps/pside/.preview",
-        "/apps/abcdefghijklmnopqrstuvwxy/x",
-    ] {
-        assert!(error!(app.release(path.into(), next.clone())).contains("invalid release folder"));
-    }
-    // A storage grant is neither authority over this site's address nor
-    // permission for the editor to call Files' reserved publishing action.
-    assert!(
-        error!(Wrapper::push_from(&chain, editor).release(staged.into(), next.clone()))
-            .contains("no such release folder")
-    );
-    assert!(error!(ipfs::Wrapper::push_from(&chain, editor).releaseSite(
-        owner,
-        staged.into(),
-        next.clone()
-    ))
-    .contains("only App Store"));
-    assert!(error!(ipfs::Wrapper::push_from(&chain, STORE).releaseSite(
-        owner,
-        staged.into(),
-        next.clone()
-    ))
-    .contains("missing owner's"));
-    let changed = upload(
-        &chain,
-        owner,
-        "/replacement",
-        &[("site/index.html", b"third")],
-    );
-    files
-        .setAppPath(editor, version.into(), changed.clone())
-        .get()?;
-    assert!(error!(app.release(staged.into(), next)).contains("release folder changed"));
-    assert_eq!(site(), old);
-    app.release(staged.into(), changed.clone()).get()?;
-    assert_eq!(site(), changed);
-    // The published site is a snapshot. Later app writes cannot change it.
-    files.setAppPath(editor, version.into(), old).get()?;
-    assert_eq!(site(), changed);
-    assert!(row(&chain, owner).is_none());
-    Ok(())
-}
-
-#[psibase::test_case(packages("AppStore", "AuthDelegate"))]
-fn atomic_install_and_update_with_an_owned_query(chain: Chain) -> Result<(), psibase::Error> {
-    use psibase::services::{auth_delegate, http_server, packages};
-    let app = apps(&chain, &["myapp"])[0];
-    let query = app.with_subaccount(Subaccount(1));
-    let text = |target| {
-        let mut schema = psibase::services::common_api::Wrapper::actions_schema();
-        schema.service = target;
-        serde_json::to_string(&schema).unwrap()
-    };
-    let schemas = vec![text(app), text(query)];
-    let submit = |actions: Vec<Action>| {
-        let mut tx = Transaction { actions, ..Default::default() };
-        chain.fill_tapos(&mut tx, 2);
-        chain.push(&SignedTransaction {
-            transaction: psio::pssz::Nested::new(&tx).unwrap(),
-            proofs: vec![],
-            subjectiveData: None,
-        }).error_text()
-    };
-    let mut prev = None;
-    for (i, delegated) in [true, false, true].into_iter().enumerate() {
-        let folder = format!("/build-{i}");
-        // The psizam admission fixture with a one-byte custom section name.
-        let wasm = |n: u8| [
-            0, 97, 115, 109, 1, 0, 0, 0, 1, 9, 1, 96, 5, 126, 126, 126, 127, 127, 0,
-            3, 2, 1, 0, 7, 10, 1, 6, 99, 97, 108, 108, 101, 100, 0, 0,
-            10, 4, 1, 2, 0, 11, 0, 2, 1, n,
-        ];
-        let service = wasm(b'a' + i as u8);
-        let query_code = wasm(b'd' + i as u8);
-        let hashes = [core::sha256(&service), core::sha256(&query_code)];
-        let cid = upload(&chain, app, &folder, &[
-            ("site/index.html", folder.as_bytes()),
-            ("server/service.wasm", &service),
-            ("server/query.wasm", &query_code),
-            ("server/service.schema.json", schemas[0].as_bytes()),
-            ("server/query.schema.json", schemas[1].as_bytes()),
-        ]);
-        for bytes in [service, query_code] {
-            ipfs::Wrapper::push_from(&chain, app).putChunks(
-                vec![ipfs::ChunkIn { hash: core::sha256(&bytes), data: bytes.to_vec() }],
-                core::OBJECTIVE,
-            ).get()?;
-        }
-        let check_code = |target| chain.kv_get::<CodeRow, _>(CodeRow::DB, &code_key(target)).unwrap().map(|r| r.codeHash);
-        let actions = crate::install::actions(app, &folder, &cid, &hashes, &schemas, delegated).unwrap();
-        let mut bad = actions.clone();
-        let mut changed = schemas.clone();
-        changed[1].push(' ');
-        bad[8] = Wrapper::pack_from(app).install(folder.clone(), cid.clone(), changed);
-        assert!(submit(bad).is_some());
-        assert_eq!(check_code(app), prev);
-        assert_eq!(chain.kv_get::<CodeRow, _>(CodeRow::DB, &code_key(query)).unwrap().is_some(), i > 0);
-        assert_eq!(submit(actions), None);
-        chain.finish_block();
-        prev = Some(hashes[0]);
-        assert_eq!(check_code(app), prev);
-        assert_eq!(check_code(query), Some(hashes[1]));
-        assert_eq!(http_server::Wrapper::push(&chain).getServer(app).get()?, Some(query));
-        assert_eq!(auth_delegate::Wrapper::push(&chain).getOwner(query).get()?, Some(app));
-        assert_eq!(packages::Wrapper::push(&chain).getSchema(query).get()?.unwrap().service, query);
-        assert_eq!(r_ipfs::Wrapper::push(&chain).resolve(app,"site".into(),"".into()).get()?.unwrap().handle, cid);
-    }
-    Ok(())
 }

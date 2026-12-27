@@ -195,18 +195,7 @@ pub mod live {
     }
 }
 
-/// One exact site publication. The broker supplies both identities.
-/// The page gets this information from the request record, never the URL.
-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
-pub struct ReleaseRequest {
-    pub id: String,
-    pub app: String,
-    pub account: String,
-    pub folder: String,
-    pub expected: String,
-}
-
-/// The public card that the app's owner approves with this exact folder.
+/// The card to list in the same transaction as an approved site.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 pub struct Listing {
     pub title: String,
@@ -215,47 +204,23 @@ pub struct Listing {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
-pub struct Publication {
-    pub release: ReleaseRequest,
-    pub listing: Option<Listing>,
-}
-
-/// These inputs are part of the one-time decision. Index 0 is the
-/// primary service and index 1, if present, is its +1 query.
-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
-pub struct Modules {
-    pub hashes: Vec<[u8; 32]>,
-    pub schemas: Vec<String>,
-}
-
-/// Public review information only. Never display executable inputs as HTML.
-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
-pub struct Installation {
-    pub publication: Publication,
-    pub hashes: Vec<String>,
-    pub schemas: Vec<String>,
+pub struct ListingReview {
+    pub id: String,
+    pub app: String,
+    pub account: String,
+    pub cid: String,
+    pub listing: Listing,
 }
 
 interface! {
     pub trait Api = "appstore" {
-        fn login(user: String, service: String, chain: String);
-
-        /// Another app's plugin asks to publish one named release from
-        /// its own folder in Files, in the transaction it opened.
-        fn request_release(tx: u64, name: String, expected: String);
-        /// The store's own approval page reads and decides a pending release.
-        fn release_request(id: String) -> ReleaseRequest;
-        fn answer_release(id: String, allow: bool);
-        /// Publish the site and opt into or update its /site listing atomically.
-        fn request_listing(tx: u64, name: String, expected: String, listing: Listing);
-        /// Review all fields. A legacy site-only approval cannot authorize a listing.
-        fn publication_request(id: String) -> Publication;
+        /// The originating plugin requests the publisher’s decision with no transaction. Supplying its open transaction consumes one approval to list the current /site.
+        fn list_into(tx: Option<u64>, account: String, folder_id: [u8; 36], listing: Listing);
+        /// Only the App Store view can read a pending card and its release ID.
+        fn listing_request(id: String) -> ListingReview;
+        /// The App Store view records one decision for this exact request.
         fn answer_listing(id: String, allow: bool);
-
-        /// Explicit install approval is distinct from a site or listing approval.
-        fn request_install(tx: u64, name: String, expected: String, listing: Option<Listing>, modules: Modules);
-        fn installation_request(id: String) -> Installation;
-        fn answer_install(id: String, allow: bool);
+        fn login(user: String, service: String, chain: String);
 
         /// A LIVE QUERY of this app's own view (the dock speaks as it):
         /// `query` is a request prepared against the schema this plugin

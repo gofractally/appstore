@@ -10,13 +10,13 @@
   },
   "dependencies": {
     "accounts": {
-      "reason": "Identify the publisher and the account signed in to Home."
+      "reason": "Identify the signed-in publisher and review the exact publication."
     },
     "home": {
       "reason": "Open apps from the catalog and manage the dock."
     },
     "ipfs": {
-      "reason": "Read content-addressed releases and publish a reviewed folder from Files."
+      "reason": "Read published folders, listing text and artwork by content ID."
     },
     "profiles": {
       "reason": "Show publisher names and profile images."
@@ -26,9 +26,6 @@
     },
     "pside": {
       "reason": "Open the selected version to explore source and verify a build."
-    },
-    "vault": {
-      "reason": "Review a publishing request in a separate trusted frame."
     }
   }
 }

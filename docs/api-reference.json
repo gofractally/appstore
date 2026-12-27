@@ -3,7 +3,7 @@
   "version": 1,
   "schemas": {
     "schema/appstore.json": {
-      "sha256": "9f262e6e606a6265975763355ec137fa1c4e4696679be615dd71522bd4c5d38a",
+      "sha256": "731f669f2875fee0250200697be20eb0615665434ad0367face3fc0bdce61b7b",
       "entries": {
         "Actions/appstore/add": {
           "description": "Put an app on the sender’s dock. A regular app needs a listing. For a default app this restores a previously hidden icon. Adding an app twice fails.",
@@ -20,16 +20,6 @@
           },
           "returns": "",
           "example": "{\"apps\":[\"tokens\",\"ipfs\",\"appstore\"]}"
-        },
-        "Actions/appstore/install": {
-          "description": "Check an atomic code-and-site upgrade against the exact staged folder. The owner includes the code approvals, Files deployment, schema registrations, this check and release together. A mismatch rolls back the transaction. A query service must be the app’s delegated +1 account and registered HTTP server.",
-          "params": {
-            "folder": "Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.",
-            "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
-            "schemas": "One or two JSON strings containing complete ServiceSchema objects in service, then query order. Each must match its published server/*.schema.json bytes, including whitespace. Combined limit 256 KiB. The query must expose serveSys."
-          },
-          "returns": "",
-          "example": "JSON.stringify({ folder: \"/apps/pside/r1\", expected: stagedCid, schemas: [serviceSchemaText, querySchemaText] })"
         },
         "Actions/appstore/list": {
           "description": "Publish or update the sender’s catalog card. Both the deployed site and the listing folder must exist. A card remains visible only while its recorded site CID is current.",
@@ -60,15 +50,6 @@
           },
           "returns": "True if a stale row was removed. False if the row was current or missing.",
           "example": "{\"app\":\"tickets\"}"
-        },
-        "Actions/appstore/release": {
-          "description": "Publish a staged folder as the sender’s /site. Files checks the sender’s explicit release action and exact CID. A current whole-site listing follows the update. Use list for a new or stale card. Site publication alone leaves service code untouched.",
-          "params": {
-            "folder": "Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.",
-            "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same."
-          },
-          "returns": "",
-          "example": "{\"folder\":\"/apps/pside/r1\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"}"
         },
         "Actions/appstore/remove": {
           "description": "Remove an app from the sender’s dock. Default apps are hidden per account. An ordinary removal reduces the app’s add count. Existing reviews survive.",
@@ -395,90 +376,34 @@
       }
     },
     "schema/client-api.json": {
-      "sha256": "33aa8e0d25ddf9d1e48b817968341a70f40023060ecf10d01c3f9dbf86aee5d8",
+      "sha256": "e1af196cb919dba0178b191bb7d6a52948f3bf3c391d2abfcec5e469529bf185",
       "entries": {
-        "Client/appstore/request_release": {
-          "description": "Ask the App Store to release a website from the calling app’s Files folder. Only a direct request from the originating plugin is accepted. Retry with the same folder and CID after the publisher responds.",
+        "Client/appstore/list_into": {
+          "description": "From the originating plugin, request a one-time review in App Store. Pass an empty transaction option before opening a transaction. Retry the same preflight after the decision, then pass the transaction handle to append a strict listing. The device matches the release ID. The chain action lists the site at /site when it runs.",
           "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
-            "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
-            "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same."
+            "tx": "None for review. Some(handle) consumes the approval before attempting to append one action.",
+            "account": "Signed-in publishing account.",
+            "folder_id": "Exactly 36 binary bytes of the staged folder CID. A file CID is refused.",
+            "listing": "Exact title, summary and category shown to the publisher."
           },
-          "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{\"tx\":7,\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"}"
+          "returns": "A pending preflight returns needs-user. After approval the preflight succeeds without spending the decision. A successful append leaves submission to the requester. Drop the transaction on error. A rejected listing on chain rolls back the whole transaction.",
+          "example": "{ tx: null, account: \"tickets\", folder_id: stagedFolderId, listing: {\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"} }"
         },
-        "Client/appstore/release_request": {
-          "description": "Load a pending site-only approval for the trusted App Store prompt. Requests that also change listing fields or code must use the matching review interface.",
+        "Client/appstore/listing_request": {
+          "description": "The App Store view reads the pending request to show the publisher. Display the initiating app, publisher, content ID and card from this result.",
           "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it."
+            "id": "Opaque 32-character request ID from the approval window."
           },
-          "returns": "The caller, publishing account, full staging path, CID and request ID.",
-          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\"}"
-        },
-        "Client/appstore/answer_release": {
-          "description": "Accept or decline the currently displayed site-only request. The ID and scope must match an unanswered request.",
-          "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.",
-            "allow": "True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt."
-          },
-          "returns": "The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.",
-          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"allow\":false}"
-        },
-        "Client/appstore/request_listing": {
-          "description": "Request publication and a listing update in the same transaction. The App Store checks the card before opening a prompt, and any edits require another review.",
-          "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
-            "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
-            "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
-            "listing": "Public card containing title, summary and a category key. The publisher must approve these exact values."
-          },
-          "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{\"tx\":7,\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\",\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}}"
-        },
-        "Client/appstore/publication_request": {
-          "description": "Inspect a pending website request, with or without an updated card. Use installation_request for a release containing executable services.",
-          "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it."
-          },
-          "returns": "The release and an optional listing. An absent listing means the caller did not request new card text.",
+          "returns": "A pending request for the signed-in account on this chain. Replaced, expired and decided requests are unavailable.",
           "example": "{\"id\":\"0123456789abcdef0123456789abcdef\"}"
         },
         "Client/appstore/answer_listing": {
-          "description": "Record the publisher’s decision on the website and catalog card together. This method accepts only a pending listing request without service code.",
+          "description": "The App Store view records one decision for the request it displayed. The decision expires five minutes from the initial request.",
           "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.",
-            "allow": "True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt."
+            "id": "Request ID returned by listing_request.",
+            "allow": "True to approve this exact card once. False to decline."
           },
-          "returns": "The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.",
-          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"allow\":false}"
-        },
-        "Client/appstore/request_install": {
-          "description": "Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The broker constructs a fixed installation sequence for the primary service and optional delegated +1 query.",
-          "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
-            "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
-            "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
-            "listing": "Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.",
-            "modules": "One or two 32-byte SHA-256 Wasm digests paired with exact JSON schema strings in service, query order. Use server/service.* first and server/query.* second. Combined schema limit 256 KiB."
-          },
-          "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{ tx, name: \"release-42\", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }"
-        },
-        "Client/appstore/installation_request": {
-          "description": "Read what the user is about to authorize. The trusted approval view can inspect any current publication. Check that service and schema fingerprints correspond to the reviewed build.",
-          "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it."
-          },
-          "returns": "The release and optional listing, plus parallel arrays of hexadecimal Wasm and schema digests. A website-only request has empty arrays.",
-          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\"}"
-        },
-        "Client/appstore/answer_install": {
-          "description": "Accept or decline a pending code installation, including its exact publication and any card update. Site-only requests require their own answer method.",
-          "params": {
-            "id": "The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.",
-            "allow": "True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt."
-          },
-          "returns": "The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.",
+          "returns": "The requester may retry its preflight. A decision never submits a transaction.",
           "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"allow\":false}"
         },
         "Client/appstore/live": {
@@ -604,12 +529,6 @@
           "returns": "",
           "example": "{\"node\":{\"account\":\"alice\",\"name\":\"Alice\",\"stars\":4,\"time\":1770000000,\"text\":\"Check-in was quick.\"},\"cursor\":\"alice\"}"
         },
-        "Client types//Installation": {
-          "description": "What the App Store shows before approving installation. hashes contains the Wasm SHA-256 digests and schemas contains the SHA-256 digests of the corresponding schema texts. Both arrays use lowercase hexadecimal, primary service first and optional +1 query second. Both are empty for a website-only release.",
-          "params": {},
-          "returns": "",
-          "example": "{\"publication\":{\"release\":{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"events\",\"folder\":\"/apps/pside/release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"},\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}},\"hashes\":[],\"schemas\":[]}"
-        },
         "Client types//Listing": {
           "description": "The public card the publisher approves with the release. Use a title of 1–40 UTF-8 bytes and an optional summary of up to 100 UTF-8 bytes. Trim both and omit control characters. Choose a lowercase category from games, productivity, money, social, tools, media, developer, network.",
           "params": {},
@@ -620,12 +539,6 @@
           "description": "A prepared live query’s binary reply. Decode answer with the query that produced the request. block is the latest block known when this answer first appeared. Identical replies are suppressed. The store sends completed answers with pending false. If followed is false, reopen the query to refresh it.",
           "params": {},
           "returns": ""
-        },
-        "Client types//Modules": {
-          "description": "Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Send the primary service first and its optional +1 query second. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.",
-          "params": {},
-          "returns": "",
-          "example": "JSON.stringify({ hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] })"
         },
         "Client types//Page": {
           "description": "Request a forward page with first and optionally the preceding endCursor in after. Omit last and before. Each response has at most 48 app cards or 20 reviews.",
@@ -639,23 +552,11 @@
           "returns": "",
           "example": "{\"hasNextPage\":true,\"hasPreviousPage\":false,\"startCursor\":\"events\",\"endCursor\":\"tickets\"}"
         },
-        "Client types//Publication": {
-          "description": "The exact website release and optional public listing presented for a single decision. An absent listing means the request includes no new catalog text.",
-          "params": {},
-          "returns": "",
-          "example": "{\"release\":{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"events\",\"folder\":\"/apps/pside/release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"},\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}}"
-        },
         "Client types//Rating": {
           "description": "The vote count, average formatted to one decimal place and five vote counts from five stars down to one. With no votes the average is empty. The Reviewed event carries the bars in the opposite order.",
           "params": {},
           "returns": "",
           "example": "{\"reviews\":2,\"average\":\"4.5\",\"bars\":[1,1,0,0,0]}"
-        },
-        "Client types//ReleaseRequest": {
-          "description": "A pending request tied to this network and publisher for five minutes. id is a random 16-byte value rendered as 32 hexadecimal characters. app identifies the requesting plugin. account identifies the publisher. Compare the full Files folder and expected content ID with the intended release before approving.",
-          "params": {},
-          "returns": "",
-          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"events\",\"folder\":\"/apps/pside/release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"}"
         },
         "Client types//Review": {
           "description": "One public review. The author’s account identifies it even when the profile name is missing. stars ranges from 1 to 5, time is the latest submission in Unix seconds and text is optional plain text of up to 1,000 characters.",
@@ -668,6 +569,12 @@
           "params": {},
           "returns": "",
           "example": "{\"account\":\"tokens\",\"name\":\"Tokens\",\"reason\":\"Pay for a ticket with PSI.\"}"
+        },
+        "Client types//ListingReview": {
+          "description": "A pending listing selected by the App Store plugin. The user reviews the exact card, requesting app, publishing account and release ID together.",
+          "params": {},
+          "returns": "",
+          "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"tickets\",\"cid\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\",\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}}"
         }
       }
     },
@@ -866,13 +773,13 @@
     }
   },
   "files": {
-    "schema/appstore.json": "9f262e6e606a6265975763355ec137fa1c4e4696679be615dd71522bd4c5d38a",
+    "schema/appstore.json": "731f669f2875fee0250200697be20eb0615665434ad0367face3fc0bdce61b7b",
     "schema/schema.graphql": "88ac8e75d2bb50301dbca341e2e9047d7f6ecec65c01ff704666990f536d97ba",
     "schema/appstore+1.json": "2940e6a1fbcb0e02ebeb1bb0a5b535fb71af1cfae8b8b654cd9f1ecad9c808d2",
-    "schema/client-api.json": "33aa8e0d25ddf9d1e48b817968341a70f40023060ecf10d01c3f9dbf86aee5d8",
+    "schema/client-api.json": "e1af196cb919dba0178b191bb7d6a52948f3bf3c391d2abfcec5e469529bf185",
     "schema/live.bin": "fe4d535e1c4939c3d4838aa1484a62fcbd28c2a0fde251dd38ad1ec567213dcc",
     "schema/live.graphql": "a48316b4e9262985903caf1e1ac0020d59916b82e5b1000ee21b6e9b702aee9c",
-    "schema/client.json": "9dd3d760da30bb422539c2ff5a375caadf54fcd3473006c69245afc2077a32b9",
+    "schema/client.json": "57517f768bcaa83af456734546262a05a0893d2f8a501bc85e15bb2d55e8e54e",
     "schema/appstore.ui-events.json": "0e38bb21862e40f2f5a9dacf31c44d7c84cf4fd93aa86e8d10c751b764621576"
   }
 }

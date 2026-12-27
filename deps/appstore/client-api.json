@@ -2,67 +2,19 @@
   "methods": [
     {
       "interface": "appstore",
-      "name": "request_release",
+      "name": "list_into",
       "args": [
         {
           "name": "tx",
-          "type": "u64"
+          "type": "Option<u64>"
         },
         {
-          "name": "name",
-          "type": "String"
-        },
-        {
-          "name": "expected",
-          "type": "String"
-        }
-      ],
-      "result": "()",
-      "description": "Another app's plugin asks to publish one named release from its own folder in Files, in the transaction it opened."
-    },
-    {
-      "interface": "appstore",
-      "name": "release_request",
-      "args": [
-        {
-          "name": "id",
-          "type": "String"
-        }
-      ],
-      "result": "ReleaseRequest",
-      "description": "The store's own approval page reads and decides a pending release."
-    },
-    {
-      "interface": "appstore",
-      "name": "answer_release",
-      "args": [
-        {
-          "name": "id",
+          "name": "account",
           "type": "String"
         },
         {
-          "name": "allow",
-          "type": "bool"
-        }
-      ],
-      "result": "()",
-      "description": ""
-    },
-    {
-      "interface": "appstore",
-      "name": "request_listing",
-      "args": [
-        {
-          "name": "tx",
-          "type": "u64"
-        },
-        {
-          "name": "name",
-          "type": "String"
-        },
-        {
-          "name": "expected",
-          "type": "String"
+          "name": "folder_id",
+          "type": "Vec<u8>"
         },
         {
           "name": "listing",
@@ -70,19 +22,19 @@
         }
       ],
       "result": "()",
-      "description": "Publish the site and opt into or update its /site listing atomically."
+      "description": "The originating plugin requests the publisher’s decision with no transaction. Supplying its open transaction consumes one approval to list the current /site."
     },
     {
       "interface": "appstore",
-      "name": "publication_request",
+      "name": "listing_request",
       "args": [
         {
           "name": "id",
           "type": "String"
         }
       ],
-      "result": "Publication",
-      "description": "Review all fields. A legacy site-only approval cannot authorize a listing."
+      "result": "ListingReview",
+      "description": "Only the App Store view can read a pending card and its release ID."
     },
     {
       "interface": "appstore",
@@ -98,63 +50,7 @@
         }
       ],
       "result": "()",
-      "description": ""
-    },
-    {
-      "interface": "appstore",
-      "name": "request_install",
-      "args": [
-        {
-          "name": "tx",
-          "type": "u64"
-        },
-        {
-          "name": "name",
-          "type": "String"
-        },
-        {
-          "name": "expected",
-          "type": "String"
-        },
-        {
-          "name": "listing",
-          "type": "Option<Listing>"
-        },
-        {
-          "name": "modules",
-          "type": "Modules"
-        }
-      ],
-      "result": "()",
-      "description": "Explicit install approval is distinct from a site or listing approval."
-    },
-    {
-      "interface": "appstore",
-      "name": "installation_request",
-      "args": [
-        {
-          "name": "id",
-          "type": "String"
-        }
-      ],
-      "result": "Installation",
-      "description": ""
-    },
-    {
-      "interface": "appstore",
-      "name": "answer_install",
-      "args": [
-        {
-          "name": "id",
-          "type": "String"
-        },
-        {
-          "name": "allow",
-          "type": "bool"
-        }
-      ],
-      "result": "()",
-      "description": ""
+      "description": "The App Store view records one decision for this exact request."
     },
     {
       "interface": "appstore",
@@ -332,20 +228,16 @@
       "signature": "{ node: Review, cursor: String }"
     },
     {
-      "name": "Installation",
-      "signature": "{ publication: Publication, hashes: Vec<String>, schemas: Vec<String> }"
-    },
-    {
       "name": "Listing",
       "signature": "{ title: String, summary: String, category: String }"
     },
     {
-      "name": "Live",
-      "signature": "{ block: u32, pending: bool, followed: bool, answer: Vec<u8> }"
+      "name": "ListingReview",
+      "signature": "{ id: String, app: String, account: String, cid: String, listing: Listing }"
     },
     {
-      "name": "Modules",
-      "signature": "{ hashes: Vec<Vec<u8>>, schemas: Vec<String> }"
+      "name": "Live",
+      "signature": "{ block: u32, pending: bool, followed: bool, answer: Vec<u8> }"
     },
     {
       "name": "Page",
@@ -356,16 +248,8 @@
       "signature": "{ hasNextPage: bool, hasPreviousPage: bool, startCursor: String, endCursor: String }"
     },
     {
-      "name": "Publication",
-      "signature": "{ release: ReleaseRequest, listing: Option<Listing> }"
-    },
-    {
       "name": "Rating",
       "signature": "{ reviews: u64, average: String, bars: Vec<u32> }"
-    },
-    {
-      "name": "ReleaseRequest",
-      "signature": "{ id: String, app: String, account: String, folder: String, expected: String }"
     },
     {
       "name": "Review",

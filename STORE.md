@@ -141,15 +141,33 @@ same, the app is then not in the store, and the command says so. `files
 list` is the first listing only.
 
 **Publishing from PsiDE inside Home.** The app account grants PsiDE space in
-Files for `/apps/pside/<release>`. PsiDE stages the package and its source
-snapshot, checks the resulting CID, and compares the card with the staged
-`profile.json`. The App Store asks the signed-in owner to approve that folder,
-CID, app name, summary and category. On approval the store plugin adds
-`release` and `list("/site", name, summary, category)` to the same transaction.
-The listing appears or updates only when the whole transaction succeeds.
-This publishes site and client files. Server modules require separate
-installation. The site-only API still preserves an existing site listing
-without creating a new one.
+Files for `/apps/pside/<release>`. PsiDE stages the package and source
+snapshot, checks the folder CID and compares the card with the staged
+`profile.json`. The publisher reviews the code, site and card with their
+respective apps before PsiDE opens the transaction.
+
+The originating plugin calls `list_into(None, account, folder_id, listing)`
+to ask App Store for approval. Only the store's own view can read the
+request or record the publisher's decision. Consent is local to the chain,
+signed-in account, requesting app, release CID and card. It expires five
+minutes from the initial request. A preflight retry can check approval
+without spending it. A changed request needs another review.
+
+When the reviews are complete, PsiDE opens one transaction. Accounts
+authorizes the primary module and sets the site entry. Files checks that
+the staged path still holds the reviewed CID, deploys the code and site,
+and follows the entry. When publishing a card, the caller passes the open
+transaction handle to `list_into`. App Store consumes its one-time decision
+before appending `list("/site", title, summary, category)`. A failed join
+requires fresh approval. The caller drops an incomplete transaction.
+
+**What the release ID means.** App Store checks the ID on this device. The
+chain's listing action reads the current `/site` when it runs. A publisher
+should trust the requesting app to assemble the reviewed actions in the
+same transaction. PsiDE submits them together, with the listing last. A
+stale staging path or rejected listing rolls back the entire publication.
+The files uploaded during staging remain available. A publication without
+a card adds no listing action, so an older listing may become stale.
 
 **A package that lists itself** carries the listing in its site
 (`profile.json` and `appstore/` among the site's files) and names

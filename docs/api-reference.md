@@ -32,20 +32,6 @@ Seed the network’s default dock during installation. Only the App Store accoun
 {"apps":["tokens","ipfs","appstore"]}
 ```
 
-### install
-
-`install(folder: string, expected: string, schemas: [string])`
-
-Check an atomic code-and-site upgrade against the exact staged folder. The owner includes the code approvals, Files deployment, schema registrations, this check and release together. A mismatch rolls back the transaction. A query service must be the app’s delegated +1 account and registered HTTP server.
-
-- **folder**  Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.
-- **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
-- **schemas**  One or two JSON strings containing complete ServiceSchema objects in service, then query order. Each must match its published server/*.schema.json bytes, including whitespace. Combined limit 256 KiB. The query must expose serveSys.
-
-```
-JSON.stringify({ folder: "/apps/pside/r1", expected: stagedCid, schemas: [serviceSchemaText, querySchemaText] })
-```
-
 ### list
 
 `list(folder: string, name: string, line: string, category: string)`
@@ -90,19 +76,6 @@ Anyone can remove a stale listing after the app changes its site outside the nor
 
 ```
 {"app":"tickets"}
-```
-
-### release
-
-`release(folder: string, expected: string)`
-
-Publish a staged folder as the sender’s /site. Files checks the sender’s explicit release action and exact CID. A current whole-site listing follows the update. Use list for a new or stale card. Site publication alone leaves service code untouched.
-
-- **folder**  Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.
-- **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
-
-```
-{"folder":"/apps/pside/r1","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"}
 ```
 
 ### remove
@@ -362,77 +335,32 @@ Public update to the network’s default dock. Recalculate each account’s own 
 
 ## Client
 
-### request_release
+### list_into
 
-`request_release(tx: u64, name: String, expected: String)`
+`list_into(tx: Option<u64>, account: String, folder_id: Vec<u8>, listing: Listing)`
 
-Ask the App Store to release a website from the calling app’s Files folder. Only a direct request from the originating plugin is accepted. Retry with the same folder and CID after the publisher responds.
+From the originating plugin, request a one-time review in App Store. Pass an empty transaction option before opening a transaction. Retry the same preflight after the decision, then pass the transaction handle to append a strict listing. The device matches the release ID. The chain action lists the site at /site when it runs.
 
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
-- **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
-- **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
+- **tx**  None for review. Some(handle) consumes the approval before attempting to append one action.
+- **account**  Signed-in publishing account.
+- **folder_id**  Exactly 36 binary bytes of the staged folder CID. A file CID is refused.
+- **listing**  Exact title, summary and category shown to the publisher.
 
-**Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
-
-```
-{"tx":7,"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"}
-```
-
-### release_request
-
-`release_request(id: String) → ReleaseRequest`
-
-Load a pending site-only approval for the trusted App Store prompt. Requests that also change listing fields or code must use the matching review interface.
-
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-
-**Returns**  The caller, publishing account, full staging path, CID and request ID.
+**Returns**  A pending preflight returns needs-user. After approval the preflight succeeds without spending the decision. A successful append leaves submission to the requester. Drop the transaction on error. A rejected listing on chain rolls back the whole transaction.
 
 ```
-{"id":"0123456789abcdef0123456789abcdef"}
+{ tx: null, account: "tickets", folder_id: stagedFolderId, listing: {"title":"Event passes","summary":"Keep your passes together.","category":"tools"} }
 ```
 
-### answer_release
+### listing_request
 
-`answer_release(id: String, allow: bool)`
+`listing_request(id: String) → ListingReview`
 
-Accept or decline the currently displayed site-only request. The ID and scope must match an unanswered request.
+The App Store view reads the pending request to show the publisher. Display the initiating app, publisher, content ID and card from this result.
 
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-- **allow**  True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt.
+- **id**  Opaque 32-character request ID from the approval window.
 
-**Returns**  The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.
-
-```
-{"id":"0123456789abcdef0123456789abcdef","allow":false}
-```
-
-### request_listing
-
-`request_listing(tx: u64, name: String, expected: String, listing: Listing)`
-
-Request publication and a listing update in the same transaction. The App Store checks the card before opening a prompt, and any edits require another review.
-
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
-- **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
-- **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
-- **listing**  Public card containing title, summary and a category key. The publisher must approve these exact values.
-
-**Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
-
-```
-{"tx":7,"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu","listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}}
-```
-
-### publication_request
-
-`publication_request(id: String) → Publication`
-
-Inspect a pending website request, with or without an updated card. Use installation_request for a release containing executable services.
-
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-
-**Returns**  The release and an optional listing. An absent listing means the caller did not request new card text.
+**Returns**  A pending request for the signed-in account on this chain. Replaced, expired and decided requests are unavailable.
 
 ```
 {"id":"0123456789abcdef0123456789abcdef"}
@@ -442,59 +370,12 @@ Inspect a pending website request, with or without an updated card. Use installa
 
 `answer_listing(id: String, allow: bool)`
 
-Record the publisher’s decision on the website and catalog card together. This method accepts only a pending listing request without service code.
+The App Store view records one decision for the request it displayed. The decision expires five minutes from the initial request.
 
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-- **allow**  True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt.
+- **id**  Request ID returned by listing_request.
+- **allow**  True to approve this exact card once. False to decline.
 
-**Returns**  The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.
-
-```
-{"id":"0123456789abcdef0123456789abcdef","allow":false}
-```
-
-### request_install
-
-`request_install(tx: u64, name: String, expected: String, listing: Option<Listing>, modules: Modules)`
-
-Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The broker constructs a fixed installation sequence for the primary service and optional delegated +1 query.
-
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
-- **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
-- **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
-- **listing**  Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.
-- **modules**  One or two 32-byte SHA-256 Wasm digests paired with exact JSON schema strings in service, query order. Use server/service.* first and server/query.* second. Combined schema limit 256 KiB.
-
-**Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
-
-```
-{ tx, name: "release-42", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }
-```
-
-### installation_request
-
-`installation_request(id: String) → Installation`
-
-Read what the user is about to authorize. The trusted approval view can inspect any current publication. Check that service and schema fingerprints correspond to the reviewed build.
-
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-
-**Returns**  The release and optional listing, plus parallel arrays of hexadecimal Wasm and schema digests. A website-only request has empty arrays.
-
-```
-{"id":"0123456789abcdef0123456789abcdef"}
-```
-
-### answer_install
-
-`answer_install(id: String, allow: bool)`
-
-Accept or decline a pending code installation, including its exact publication and any card update. Site-only requests require their own answer method.
-
-- **id**  The pending request’s 32 lowercase hexadecimal characters. Valid for the signed-in publisher on this chain for less than five minutes. Only the App Store view may open it.
-- **allow**  True to authorize this one reviewed request on retry. False to decline. Either choice resolves the prompt.
-
-**Returns**  The decision is saved for the original caller’s retry and the prompt is dismissed. No transaction is submitted here.
+**Returns**  The requester may retry its preflight. A decision never submits a transaction.
 
 ```
 {"id":"0123456789abcdef0123456789abcdef","allow":false}
@@ -1052,16 +933,6 @@ A review and its author’s account as a cursor within that app. If the author r
 {"node":{"account":"alice","name":"Alice","stars":4,"time":1770000000,"text":"Check-in was quick."},"cursor":"alice"}
 ```
 
-### Installation
-
-`{ publication: Publication, hashes: Vec<String>, schemas: Vec<String> }`
-
-What the App Store shows before approving installation. hashes contains the Wasm SHA-256 digests and schemas contains the SHA-256 digests of the corresponding schema texts. Both arrays use lowercase hexadecimal, primary service first and optional +1 query second. Both are empty for a website-only release.
-
-```
-{"publication":{"release":{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"events","folder":"/apps/pside/release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"},"listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}},"hashes":[],"schemas":[]}
-```
-
 ### Listing
 
 `{ title: String, summary: String, category: String }`
@@ -1072,21 +943,21 @@ The public card the publisher approves with the release. Use a title of 1–40 U
 {"title":"Event passes","summary":"Keep your passes together.","category":"tools"}
 ```
 
+### ListingReview
+
+`{ id: String, app: String, account: String, cid: String, listing: Listing }`
+
+A pending listing selected by the App Store plugin. The user reviews the exact card, requesting app, publishing account and release ID together.
+
+```
+{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"tickets","cid":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu","listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}}
+```
+
 ### Live
 
 `{ block: u32, pending: bool, followed: bool, answer: Vec<u8> }`
 
 A prepared live query’s binary reply. Decode answer with the query that produced the request. block is the latest block known when this answer first appeared. Identical replies are suppressed. The store sends completed answers with pending false. If followed is false, reopen the query to refresh it.
-
-### Modules
-
-`{ hashes: Vec<Vec<u8>>, schemas: Vec<String> }`
-
-Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Send the primary service first and its optional +1 query second. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.
-
-```
-JSON.stringify({ hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] })
-```
 
 ### Page
 
@@ -1108,16 +979,6 @@ Forward paging state. startCursor identifies the first displayed row. Pass endCu
 {"hasNextPage":true,"hasPreviousPage":false,"startCursor":"events","endCursor":"tickets"}
 ```
 
-### Publication
-
-`{ release: ReleaseRequest, listing: Option<Listing> }`
-
-The exact website release and optional public listing presented for a single decision. An absent listing means the request includes no new catalog text.
-
-```
-{"release":{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"events","folder":"/apps/pside/release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"},"listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}}
-```
-
 ### Rating
 
 `{ reviews: u64, average: String, bars: Vec<u32> }`
@@ -1126,16 +987,6 @@ The vote count, average formatted to one decimal place and five vote counts from
 
 ```
 {"reviews":2,"average":"4.5","bars":[1,1,0,0,0]}
-```
-
-### ReleaseRequest
-
-`{ id: String, app: String, account: String, folder: String, expected: String }`
-
-A pending request tied to this network and publisher for five minutes. id is a random 16-byte value rendered as 32 hexadecimal characters. app identifies the requesting plugin. account identifies the publisher. Compare the full Files folder and expected content ID with the intended release before approving.
-
-```
-{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"events","folder":"/apps/pside/release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"}
 ```
 
 ### Review
