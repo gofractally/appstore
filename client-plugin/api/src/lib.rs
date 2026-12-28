@@ -220,8 +220,8 @@ pub struct Publication {
     pub listing: Option<Listing>,
 }
 
-/// These inputs are part of the one-time decision. Index 0 is the
-/// primary service and index 1, if present, is its +1 query.
+/// Stored-code digests and matching schemas, ordered by subaccount.
+/// The primary service comes first. Include only the roles being installed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 pub struct Modules {
     pub hashes: Vec<[u8; 32]>,
@@ -232,6 +232,7 @@ pub struct Modules {
 #[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 pub struct Installation {
     pub publication: Publication,
+    pub targets: Vec<String>,
     pub hashes: Vec<String>,
     pub schemas: Vec<String>,
 }

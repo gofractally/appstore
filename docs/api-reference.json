@@ -26,7 +26,7 @@
           "params": {
             "folder": "Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.",
             "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
-            "schemas": "One or two JSON strings containing complete ServiceSchema objects in service, then query order. Each must match its published server/*.schema.json bytes, including whitespace. Combined limit 256 KiB. The query must expose serveSys."
+            "schemas": "Complete ServiceSchema texts in ascending subaccount order, starting with the primary service. Each must match the original server/*.schema.json bytes. The combined limit is 256 KiB. Queries, indexers and validators must expose serveSys, index and verifySys respectively."
           },
           "returns": "",
           "example": "JSON.stringify({ folder: \"/apps/pside/r1\", expected: stagedCid, schemas: [serviceSchemaText, querySchemaText] })"
@@ -395,7 +395,7 @@
       }
     },
     "schema/client-api.json": {
-      "sha256": "33aa8e0d25ddf9d1e48b817968341a70f40023060ecf10d01c3f9dbf86aee5d8",
+      "sha256": "16b4cb6f54f91ec812cdd9b2e17ad7d1cedc047dd53095e48cd9d450c08902f0",
       "entries": {
         "Client/appstore/request_release": {
           "description": "Ask the App Store to release a website from the calling app’s Files folder. Only a direct request from the originating plugin is accepted. Retry with the same folder and CID after the publisher responds.",
@@ -453,13 +453,13 @@
           "example": "{\"id\":\"0123456789abcdef0123456789abcdef\",\"allow\":false}"
         },
         "Client/appstore/request_install": {
-          "description": "Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The broker constructs a fixed installation sequence for the primary service and optional delegated +1 query.",
+          "description": "Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The transaction covers the primary service and each approved query, index or validator subaccount.",
           "params": {
             "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
             "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
             "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
             "listing": "Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.",
-            "modules": "One or two 32-byte SHA-256 Wasm digests paired with exact JSON schema strings in service, query order. Use server/service.* first and server/query.* second. Combined schema limit 256 KiB."
+            "modules": "The 32-byte digest of each stored module paired with its exact schema text. Place the primary service first, then each remaining subaccount in ascending order. The combined schema limit is 256 KiB."
           },
           "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
           "example": "{ tx, name: \"release-42\", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }"
@@ -605,10 +605,10 @@
           "example": "{\"node\":{\"account\":\"alice\",\"name\":\"Alice\",\"stars\":4,\"time\":1770000000,\"text\":\"Check-in was quick.\"},\"cursor\":\"alice\"}"
         },
         "Client types//Installation": {
-          "description": "What the App Store shows before approving installation. hashes contains the Wasm SHA-256 digests and schemas contains the SHA-256 digests of the corresponding schema texts. Both arrays use lowercase hexadecimal, primary service first and optional +1 query second. Both are empty for a website-only release.",
+          "description": "What the App Store shows before approving installation. targets names each account. hashes and schemas are the corresponding stored code and schema SHA-256 digests in lowercase hexadecimal. Empty lists indicate a website-only release.",
           "params": {},
           "returns": "",
-          "example": "{\"publication\":{\"release\":{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"events\",\"folder\":\"/apps/pside/release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"},\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}},\"hashes\":[],\"schemas\":[]}"
+          "example": "{\"publication\":{\"release\":{\"id\":\"0123456789abcdef0123456789abcdef\",\"app\":\"pside\",\"account\":\"events\",\"folder\":\"/apps/pside/release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"},\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}},\"targets\":[],\"hashes\":[],\"schemas\":[]}"
         },
         "Client types//Listing": {
           "description": "The public card the publisher approves with the release. Use a title of 1–40 UTF-8 bytes and an optional summary of up to 100 UTF-8 bytes. Trim both and omit control characters. Choose a lowercase category from games, productivity, money, social, tools, media, developer, network.",
@@ -622,7 +622,7 @@
           "returns": ""
         },
         "Client types//Modules": {
-          "description": "Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Send the primary service first and its optional +1 query second. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.",
+          "description": "Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Hash each module with psibase::app_deploy::deployed_code_hash. Send the primary service first, then the selected subaccounts in ascending order. +1 serves queries, +2 through +254 are indexers and +255 validates. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.",
           "params": {},
           "returns": "",
           "example": "JSON.stringify({ hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] })"
@@ -869,7 +869,7 @@
     "schema/appstore.json": "9f262e6e606a6265975763355ec137fa1c4e4696679be615dd71522bd4c5d38a",
     "schema/schema.graphql": "88ac8e75d2bb50301dbca341e2e9047d7f6ecec65c01ff704666990f536d97ba",
     "schema/appstore+1.json": "2940e6a1fbcb0e02ebeb1bb0a5b535fb71af1cfae8b8b654cd9f1ecad9c808d2",
-    "schema/client-api.json": "33aa8e0d25ddf9d1e48b817968341a70f40023060ecf10d01c3f9dbf86aee5d8",
+    "schema/client-api.json": "16b4cb6f54f91ec812cdd9b2e17ad7d1cedc047dd53095e48cd9d450c08902f0",
     "schema/live.bin": "fe4d535e1c4939c3d4838aa1484a62fcbd28c2a0fde251dd38ad1ec567213dcc",
     "schema/live.graphql": "a48316b4e9262985903caf1e1ac0020d59916b82e5b1000ee21b6e9b702aee9c",
     "schema/client.json": "9dd3d760da30bb422539c2ff5a375caadf54fcd3473006c69245afc2077a32b9",

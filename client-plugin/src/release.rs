@@ -4,7 +4,7 @@ use crate::{
     api::{Listing, Modules, ReleaseRequest},
     Service,
 };
-use psibase::{files_format::Cid, services::ipfs, ServiceWrapper};
+use psibase::{files_format::Cid, ServiceWrapper};
 use psibase_client_plugin::{self as pcp, envelope, host, kind, table, Error, Result, Table};
 use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
 
@@ -125,7 +125,7 @@ pub async fn request_release(
     }
     let account = account()?;
     let folder = format!("/apps/{app}/{name}");
-    if ipfs::release_path(&folder).is_none()
+    if appstore::atomic_release::release_path(&folder).is_none()
         || !Cid::parse(&expected).is_some_and(|id| !id.is_raw() && id.to_string() == expected)
     {
         return Err(Error::new(

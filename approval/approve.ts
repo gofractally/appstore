@@ -31,7 +31,7 @@ function failed(error: unknown) {
 
 async function openRequest() {
     if (!id || !/^[0-9a-f]{32}$/.test(id)) throw new Error("No pending release request.");
-    const { publication: { release: row, listing }, hashes, schemas } = await plugin.call("installation_request", { id });
+    const { publication: { release: row, listing }, targets, hashes, schemas } = await plugin.call("installation_request", { id });
     if (!active) return;
     if (row.id !== id || (user && row.account !== user))
         throw new Error("Open this request with the account that started it.");
@@ -50,16 +50,17 @@ async function openRequest() {
     }
 
     if (hashes.length) {
-        if (hashes.length > 2 || hashes.length !== schemas.length) throw new Error("Invalid module list.");
+        if (hashes.length > 256 || hashes.length !== schemas.length || targets.length !== hashes.length || targets[0] !== row.account) throw new Error("Invalid module list.");
         el("question").textContent = "Install on-chain software?";
         el("scope").textContent = "This installs or replaces the service code and schema for @" + row.account +
-            (hashes.length === 2 ? " and its query on @" + row.account + "+1. That account must belong to this app. It will be created if needed and will serve this site." : ".") +
+            (targets.length > 1 ? " and the subaccounts below. They must belong to this app and will be created if needed." : ".") +
+            (targets.includes(row.account + "+1") ? " The +1 query will serve this site." : "") +
             (listing ? " The App Store listing also changes." : "");
         const details = el("modules");
         for (let i = 0; i < hashes.length; i++) {
-            for (const [label, hash] of [["Wasm", hashes[i]], ["Schema", schemas[i]]]) {
+            for (const [label, hash] of [["Stored code", hashes[i]], ["Schema", schemas[i]]]) {
                 const dt = document.createElement("dt"), dd = document.createElement("dd");
-                dt.textContent = "@" + row.account + (i ? "+1" : "") + " · " + label + " SHA-256";
+                dt.textContent = "@" + targets[i] + " · " + label + " SHA-256";
                 dd.textContent = hash;
                 details.append(dt, dd);
             }

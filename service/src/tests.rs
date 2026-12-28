@@ -2478,14 +2478,14 @@ fn release_requires_the_owner_and_exact_staged_folder(
     let missing = Wrapper::push_from(&chain, other);
     // Knowing a staging path and its CID does not grant control of the site.
     assert!(error!(missing.release(folder.into(), id.clone())).contains("no such release folder"));
-    assert!(error!(ipfs::Wrapper::push_from(&chain, other).releaseSite(
+    assert!(error!(crate::atomic_release::Wrapper::push_from(&chain, other).releaseSite(
         app,
         folder.into(),
         id.clone()
     ))
     .contains("only App Store"));
     // Even App Store cannot publish a folder on its own initiative.
-    assert!(error!(ipfs::Wrapper::push_from(&chain, STORE).releaseSite(
+    assert!(error!(crate::atomic_release::Wrapper::push_from(&chain, STORE).releaseSite(
         app,
         folder.into(),
         id.clone()
@@ -2648,13 +2648,13 @@ fn release_from_app_storage_still_needs_the_owners_exact_approval(
         error!(Wrapper::push_from(&chain, editor).release(staged.into(), next.clone()))
             .contains("no such release folder")
     );
-    assert!(error!(ipfs::Wrapper::push_from(&chain, editor).releaseSite(
+    assert!(error!(crate::atomic_release::Wrapper::push_from(&chain, editor).releaseSite(
         owner,
         staged.into(),
         next.clone()
     ))
     .contains("only App Store"));
-    assert!(error!(ipfs::Wrapper::push_from(&chain, STORE).releaseSite(
+    assert!(error!(crate::atomic_release::Wrapper::push_from(&chain, STORE).releaseSite(
         owner,
         staged.into(),
         next.clone()
@@ -2711,13 +2711,13 @@ fn atomic_install_and_update_with_an_owned_query(chain: Chain) -> Result<(), psi
         ];
         let service = wasm(b'a' + i as u8);
         let query_code = wasm(b'd' + i as u8);
-        let hashes = [core::sha256(&service), core::sha256(&query_code)];
+        let hashes = [app_deploy::deployed_code_hash(&service), app_deploy::deployed_code_hash(&query_code)];
         let cid = upload(&chain, app, &folder, &[
             ("site/index.html", folder.as_bytes()),
-            ("server/service.wasm", &service),
-            ("server/query.wasm", &query_code),
-            ("server/service.schema.json", schemas[0].as_bytes()),
-            ("server/query.schema.json", schemas[1].as_bytes()),
+            ("server/myapp.wasm", &service),
+            ("server/myapp-query.wasm", &query_code),
+            ("server/myapp.schema.json", schemas[0].as_bytes()),
+            ("server/myapp-query.schema.json", schemas[1].as_bytes()),
         ]);
         for bytes in [service, query_code] {
             ipfs::Wrapper::push_from(&chain, app).putChunks(

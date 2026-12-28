@@ -4,9 +4,9 @@ This is the catalog that Home uses to discover apps on a Psibase network. Each l
 
 ## Run this checkout’s tests
 
-In a version of PsiDE with the **Tests** view, choose **Open from GitHub** and enter **gofractally/appstore**. On Mac, choose **Clone with Git**. From the editor, open **Tests**, select this checkout under **Workspace** and choose **Run all**. Choose **Discover** to run an individual suite or case. PsiDE reads [the test manifest](tests/pside.json) and the tests from this checkout. No example bundle or deployment is required.
+In a version of PsiDE with the **Tests** view, choose **Open from GitHub** and enter **gofractally/appstore**. On Mac, choose **Clone with Git**. From the editor, open **Tests**, select this checkout under **Workspace** and choose **Run all**. Choose **Discover** to run an individual suite or case. PsiDE reads [the test manifest](tests/suite.json) and the tests from this checkout. No example bundle or deployment is required.
 
-The 58 cases exercise the App Store UI and live-query readers using local data. See [the test setup](tests/README.md).
+The cases exercise the App Store UI and live-query readers using local data. See [the test setup](tests/README.md).
 
 ## Follow a request
 
@@ -22,12 +22,19 @@ See [the store specification](STORE.md) for listing fields, publication and acco
 
 Open **gofractally/appstore** in PsiDE with **Open from GitHub**, choose **Open as new project**, then **Build**. Try searching the local catalog or reviewing a sample app. Preview data resets when you restart the sandbox. Choose **Verify** to check the published folder using a clean build.
 
-For a terminal build, set `SDK` to a matching PsiSDK installation outside the checkout. Use Node.js 22.13 or later.
+Run these commands from the checkout with the matching [PsiSDK](https://github.com/gofractally/psisdk) on your PATH. [app.toml](app.toml) names the build targets. Use the kit pinned by [pside.lock](pside.lock) and a fresh output directory outside your checkout.
 
 ```sh
-git clone https://github.com/gofractally/appstore.git
-"$SDK/bin/clpsi" pside build appstore --clean --sdk "$SDK" --out appstore-release
-"$SDK/bin/clpsi" pside verify appstore-release --sdk "$SDK" --report json
+psidk deps check .
+psidk test .
+psidk build . --release --out ../appstore-release
+psidk verify ../appstore-release --report json
 ```
+
+## Deployment requirements
+
+The release pair requires this App Store's `release` action and the matching `releaseSite` action from [Files](https://github.com/gofractally/ipfs). The owner must approve the exact staged folder CID. Files independently checks the sender and the owner’s signed request. An App Store listing remains optional.
+
+Browser installation of on-chain code also needs Supervisor to validate and append the approved `installBundle` sequence atomically. The base psibase pin `becb3265e6` lacks that broker operation. On a host without it, deployment through that browser workflow must fail. The build and local UI tests do not establish live installation support.
 
 The build compiles the Rust service, query service and client plugin, derives their schemas, prepares the live queries, and bundles the React interface. The SDK pins external libraries. The source snapshot contains no application Wasm. Publishing to the network's designated `appstore` account requires that account's authorization.

@@ -333,7 +333,7 @@
     },
     {
       "name": "Installation",
-      "signature": "{ publication: Publication, hashes: Vec<String>, schemas: Vec<String> }"
+      "signature": "{ publication: Publication, targets: Vec<String>, hashes: Vec<String>, schemas: Vec<String> }"
     },
     {
       "name": "Listing",

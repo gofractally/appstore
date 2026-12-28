@@ -12,3 +12,9 @@ export type DeveloperRelease = {
 };
 export function inspectRelease(network: string, account: string, revision?: string): Promise<DeveloperRelease>;
 export function displayFile(data: Uint8Array | undefined, path: string): string;
+
+export function pairDocumentation<T extends {
+    source: Map<string, Uint8Array>;
+    files: Map<string, Uint8Array>;
+    schemas: string[];
+}>(release: T): Promise<T & {documentation: Map<string, {native: unknown; entries: unknown}>}>;

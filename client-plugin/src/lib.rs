@@ -266,7 +266,16 @@ impl ApiHandler for Store {
         let row = release::pending(&id).await?;
         let hex = |h: &[u8; 32]| h.iter().map(|b| format!("{b:02x}")).collect::<String>();
         let modules = row.modules.unwrap_or_default();
+        let targets = if modules.schemas.is_empty() {
+            Vec::new()
+        } else {
+            let owner = psibase::AccountNumber::from_exact(&row.request.account)
+                .map_err(|_| Error::new("Invalid installation account."))?;
+            appstore::install::schemas_for(owner, &modules.schemas)
+                .map_err(Error::new)?.into_iter().map(|schema| schema.service.to_string()).collect()
+        };
         Ok(api::Installation {
+            targets,
             publication: api::Publication {release: row.request, listing: row.listing},
             hashes: modules.hashes.iter().map(hex).collect(),
             schemas: modules.schemas.iter().map(|s| hex(&psibase::files_format::sha256(s.as_bytes()))).collect(),
@@ -685,4 +694,24 @@ mod tests {
             );
         }
     }
+}
+
+// Build tools read the schema from the compiled client, without invoking
+// dispatch or giving the module a connection to Home or to its tables.
+#[cfg(target_arch = "wasm32")]
+#[no_mangle]
+pub extern "C" fn pside_live_schema(index: u32) -> u64 {
+    let bytes = match index {
+        0 => {
+            psio::graphql::service::published_schema::<crate::live::Root>()
+                .unwrap()
+                .0
+        }
+        1 => {
+            psio::graphql::to_sdl(&psio::graphql::schema_of::<crate::live::Root>().unwrap()).into_bytes()
+        }
+        _ => return 0,
+    };
+    let bytes = Box::leak(bytes.into_boxed_slice());
+    ((bytes.len() as u64) << 32) | (bytes.as_ptr() as u64)
 }

@@ -23,6 +23,7 @@
 //! reviewing and deploying do.
 #![allow(non_snake_case)]
 
+pub mod atomic_release;
 pub mod install;
 
 /// The categories, in the order the store shows them. An app is in one.
@@ -617,7 +618,7 @@ pub mod service {
     /// A release neither installs service code nor opts an app into the store.
     #[action]
     fn release(folder: String, expected: String) {
-        use psibase::services::ipfs;
+        use crate::atomic_release as ipfs;
         let app = get_sender();
         require(
             ipfs::release_path(&folder).is_some(),

@@ -40,7 +40,7 @@ Check an atomic code-and-site upgrade against the exact staged folder. The owner
 
 - **folder**  Staging path in the signing account’s Files. Use /name or /apps/<publisher-app>/name. The entire path can occupy up to 286 UTF-8 bytes.
 - **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
-- **schemas**  One or two JSON strings containing complete ServiceSchema objects in service, then query order. Each must match its published server/*.schema.json bytes, including whitespace. Combined limit 256 KiB. The query must expose serveSys.
+- **schemas**  Complete ServiceSchema texts in ascending subaccount order, starting with the primary service. Each must match the original server/*.schema.json bytes. The combined limit is 256 KiB. Queries, indexers and validators must expose serveSys, index and verifySys respectively.
 
 ```
 JSON.stringify({ folder: "/apps/pside/r1", expected: stagedCid, schemas: [serviceSchemaText, querySchemaText] })
@@ -457,13 +457,13 @@ Record the publisher’s decision on the website and catalog card together. This
 
 `request_install(tx: u64, name: String, expected: String, listing: Option<Listing>, modules: Modules)`
 
-Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The broker constructs a fixed installation sequence for the primary service and optional delegated +1 query.
+Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The transaction covers the primary service and each approved query, index or validator subaccount.
 
 - **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
 - **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
 - **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
 - **listing**  Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.
-- **modules**  One or two 32-byte SHA-256 Wasm digests paired with exact JSON schema strings in service, query order. Use server/service.* first and server/query.* second. Combined schema limit 256 KiB.
+- **modules**  The 32-byte digest of each stored module paired with its exact schema text. Place the primary service first, then each remaining subaccount in ascending order. The combined schema limit is 256 KiB.
 
 **Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
 
@@ -1054,12 +1054,12 @@ A review and its author’s account as a cursor within that app. If the author r
 
 ### Installation
 
-`{ publication: Publication, hashes: Vec<String>, schemas: Vec<String> }`
+`{ publication: Publication, targets: Vec<String>, hashes: Vec<String>, schemas: Vec<String> }`
 
-What the App Store shows before approving installation. hashes contains the Wasm SHA-256 digests and schemas contains the SHA-256 digests of the corresponding schema texts. Both arrays use lowercase hexadecimal, primary service first and optional +1 query second. Both are empty for a website-only release.
+What the App Store shows before approving installation. targets names each account. hashes and schemas are the corresponding stored code and schema SHA-256 digests in lowercase hexadecimal. Empty lists indicate a website-only release.
 
 ```
-{"publication":{"release":{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"events","folder":"/apps/pside/release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"},"listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}},"hashes":[],"schemas":[]}
+{"publication":{"release":{"id":"0123456789abcdef0123456789abcdef","app":"pside","account":"events","folder":"/apps/pside/release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"},"listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}},"targets":[],"hashes":[],"schemas":[]}
 ```
 
 ### Listing
@@ -1082,7 +1082,7 @@ A prepared live query’s binary reply. Decode answer with the query that produc
 
 `{ hashes: Vec<Vec<u8>>, schemas: Vec<String> }`
 
-Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Send the primary service first and its optional +1 query second. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.
+Executable inputs for a proposed installation. Each nonzero SHA-256 digest is an array of exactly 32 bytes paired with the original JSON schema text, including whitespace. Hash each module with psibase::app_deploy::deployed_code_hash. Send the primary service first, then the selected subaccounts in ascending order. +1 serves queries, +2 through +254 are indexers and +255 validates. Combined schema size is limited to 256 KiB. Hashes shown in the approval view use hex instead.
 
 ```
 JSON.stringify({ hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] })

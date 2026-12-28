@@ -97,17 +97,39 @@ export async function pairDocumentation(release) {
   const raw = release.source.get("docs/api-reference.json");
   const notes = raw?.length <= 1024 * 1024 ? json(raw) : null;
   const index = notes?.format === "psibase.explorer" && notes.version === 1 ? notes.schemas : null;
-  for (const path of release.schemas.filter(p => /^schema\/[^/]+\.(?:json|graphql|gql)$/.test(p)).slice(0,64)) {
+  const paths = release.schemas.filter(p =>
+    /^(?:schema\/[^/]+\.(?:json|graphql|gql)|server\/[^/]+\.schema\.json)$/.test(p)
+    && !p.endsWith(".docs.json")
+  );
+  for (const path of paths.slice(0, 64)) {
     const data = release.files.get(path);
     if (!data || data.length > 1024 * 1024) continue;
-    const native = path.endsWith(".json") ? release.files.get(path.slice(0,-5)+".docs.json") : null;
-    const doc = native?.length <= 262144 ? json(native) : null;
-    const record = index && Object.hasOwn(index,path) ? index[path] : null;
-    if (!doc && !record) continue;
-    const hash = await digest(data);
-    const trusted = doc?.format === "psibase.api-docs" && doc.version === 1 && doc.schemaSha256 === hash;
-    const entries = record?.sha256 === hash ? record.entries : null;
-    if (trusted || entries) attached.set(path,{native:trusted ? doc : null, entries});
+    const deployed = path.startsWith("server/");
+    const service = deployed ? json(data)?.service : undefined;
+    if (deployed && (typeof service !== "string" || !/^[a-z][a-z0-9-]{0,23}(?:\+[1-9][0-9]{0,2})?$/.test(service))) continue;
+    const sources = [path];
+    if (deployed) {
+      // The kit places the deployable schema beside its Wasm and can
+      // retain annotations under the service's original schema name.
+      const suffix = service.split("+")[1];
+      const base = service.split("+")[0];
+      const role = suffix === "1" ? "-rpc" : suffix === "255" ? "-validate" :
+        suffix ? "-index" + (Number(suffix) - 1) : "";
+      const stem = path.slice("server/".length, -".schema.json".length);
+      sources.push("schema/" + stem + ".json", "schema/" + service + ".json", "schema/" + base + role + ".json");
+    }
+    let hash, native = null, entries = null;
+    for (const key of new Set(sources)) {
+      const rawDoc = key.endsWith(".json") ? release.files.get(key.slice(0,-5)+".docs.json") : null;
+      const doc = rawDoc?.length <= 262144 ? json(rawDoc) : null;
+      const record = index && Object.hasOwn(index,key) ? index[key] : null;
+      if (!doc && !record) continue;
+      hash ??= await digest(data);
+      if (doc?.format === "psibase.api-docs" && doc.version === 1 &&
+          doc.schemaSha256 === hash && (!deployed || doc.service === service)) native ??= doc;
+      if (record?.sha256 === hash) entries ??= record.entries;
+    }
+    if (native || entries) attached.set(path,{native, entries});
   }
   return {...release, documentation:attached};
 }
