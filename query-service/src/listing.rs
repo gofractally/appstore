@@ -234,8 +234,8 @@ pub struct Manifest {
 }
 
 /// A link as the store gives it out: https, an ordinary address, bounded.
-pub fn link(value: Option<&serde_json::Value>) -> String {
-    let Some(text) = value.and_then(|v| v.as_str()) else {
+pub fn link(value: Option<&str>) -> String {
+    let Some(text) = value else {
         return String::new();
     };
     let ok = text.len() <= MAX_LINK
@@ -256,37 +256,46 @@ pub fn link(value: Option<&serde_json::Value>) -> String {
     }
 }
 
-/// The link to the source code of a `profile.json`.
-pub fn source_of(text: &str) -> String {
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(text) else {
-        return String::new();
-    };
-    link(json.get("links").and_then(|l| l.get("source")))
+// Only these fields of the published JSON manifests are relevant.
+// Unknown keys are skipped without constructing an untyped object tree.
+#[derive(psio::JsonText)]
+struct ProfileLinks {
+    source: Option<String>,
 }
 
-/// The dependencies of an `app.json`.
+#[derive(psio::JsonText)]
+struct PublishedProfile {
+    links: Option<ProfileLinks>,
+}
+
+#[derive(psio::JsonText)]
+struct Dependency {
+    reason: Option<String>,
+}
+
+#[derive(psio::JsonText)]
+struct PublishedApp {
+    dependencies: Option<std::collections::BTreeMap<String, Dependency>>,
+}
+
+pub fn source_of(text: &str) -> String {
+    let source = psio::from_json::<PublishedProfile>(text)
+        .ok()
+        .and_then(|p| p.links?.source);
+    link(source.as_deref())
+}
+
 pub fn dependencies_of(text: &str) -> Vec<(AccountNumber, String)> {
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(text) else {
+    let Some(map) = psio::from_json::<PublishedApp>(text)
+        .ok().and_then(|app| app.dependencies) else {
         return Vec::new();
     };
-    let mut dependencies = Vec::new();
-    if let Some(map) = json.get("dependencies").and_then(|d| d.as_object()) {
-        for (account, value) in map.iter().take(MAX_DEPENDENCIES) {
-            let Ok(account) = AccountNumber::from_exact(account) else {
-                continue;
-            };
-            let reason: String = value
-                .get("reason")
-                .and_then(|r| r.as_str())
-                .unwrap_or("")
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(MAX_REASON)
-                .collect();
-            dependencies.push((account, reason));
-        }
-    }
-    dependencies
+    map.into_iter().take(MAX_DEPENDENCIES).filter_map(|(name, dep)| {
+        let account = AccountNumber::from_exact(&name).ok()?;
+        let reason = dep.reason.unwrap_or_default().chars()
+            .filter(|c| !c.is_control()).take(MAX_REASON).collect();
+        Some((account, reason))
+    }).collect()
 }
 
 pub fn manifest(row: &Listing) -> Manifest {
@@ -567,7 +576,7 @@ mod tests {
 
     #[test]
     fn a_link_is_https_to_an_ordinary_host_or_it_is_nothing() {
-        let l = |text: &str| link(Some(&serde_json::Value::String(text.to_string())));
+        let l = |text: &str| link(Some(text));
         assert_eq!(
             l("https://github.com/gofractally/psibase"),
             "https://github.com/gofractally/psibase"
@@ -591,7 +600,7 @@ mod tests {
             assert_eq!(l(bad), "", "{bad}");
         }
         assert_eq!(l(&format!("https://example.org/{}", "a".repeat(200))), "");
-        assert_eq!(link(Some(&serde_json::json!(7))), "");
+        assert_eq!(source_of(r#"{"links":{"source":7}}"#), "");
         assert_eq!(link(None), "");
     }
 
