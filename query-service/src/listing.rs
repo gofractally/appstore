@@ -342,6 +342,56 @@ pub struct Control {
     pub service: String,
 }
 
+// The pinned auth-sig contract names the verifier by its entire code hash.
+// Inspect the two public keys and verifier hashes directly in the trusted
+// response. Sequence numbers do not change the account's control category.
+mod auth_record {
+    use psibase::services::auth_sig::{self, AccountState, PendingChange, SubjectPublicKeyInfo};
+    use psibase::{call_or_abort, get_service, AccountNumber, Checksum256, ServiceWrapper, TimePointSec};
+
+    #[derive(psio::PsszPack, psio::PsszView)]
+    struct Key {
+        verifier: Checksum256,
+        key: SubjectPublicKeyInfo,
+        seq: u64,
+    }
+
+    #[derive(psio::PsszPack)]
+    struct PriorOwner {
+        verifier: Checksum256,
+        key: SubjectPublicKeyInfo,
+        seq: u64,
+        expires: TimePointSec,
+        paused: bool,
+    }
+
+    #[derive(psio::PsszPack, psio::PsszView)]
+    struct Record {
+        account: AccountNumber,
+        owner: Key,
+        active: Key,
+        partner: Option<AccountNumber>,
+        pause_seconds: u32,
+        freeze_seconds: u32,
+        state: AccountState,
+        state_since: Option<TimePointSec>,
+        state_until: Option<TimePointSec>,
+        pending: Option<PendingChange>,
+        prior_owners: Vec<PriorOwner>,
+        next_request_id: u32,
+    }
+
+    pub fn same_key(account: AccountNumber) -> Option<bool> {
+        let act = auth_sig::Wrapper::pack_from(get_service()).getRecord(account);
+        let bytes = call_or_abort(act.sender, act.service, act.method, &act.rawData, 0);
+        let record = psio::PsszView::<Option<Record>>::trusted(&bytes).get()?;
+        let owner = record.owner();
+        let active = record.active();
+        Some(owner.key().bytes() == active.key().bytes()
+            && owner.verifier().bytes() == active.verifier().bytes())
+    }
+}
+
 /// - `auth-none` (its check always fails): "robot".
 /// - `auth-sig`, the account's record there has ONE key (its owner key
 ///   and its active key are the same key): "".
@@ -355,14 +405,9 @@ pub fn control(account: AccountNumber) -> Control {
     let (kind, owner) = if service == auth_none() {
         ("robot", None)
     } else if service == auth_sig::Wrapper::SERVICE {
-        match auth_sig::Wrapper::call().getRecord(account) {
-            Some(record)
-                if record.owner.key == record.active.key
-                    && record.owner.verifier == record.active.verifier =>
-            {
-                ("", None)
-            }
-            Some(_) => ("lock", None),
+        match auth_record::same_key(account) {
+            Some(true) => ("", None),
+            Some(false) => ("lock", None),
             None => ("other", None),
         }
     } else if service == auth_delegate::Wrapper::SERVICE {

@@ -8,9 +8,9 @@ publish.workspace = true
 
 [dependencies]
 appstore = { path = "../service", version = "0.29.0" }
-r-ipfs = "0.29.0"
-ipfs-core = "0.29.0"
-profiles = "0.29.0"
+r-ipfs = { path = "../libraries/r-ipfs" }
+ipfs-core = { path = "../libraries/ipfs-core" }
+profiles = { path = "../libraries/profiles" }
 psio.workspace = true
 psibase.workspace = true
 psibase_service.workspace = true

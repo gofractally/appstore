@@ -94,6 +94,49 @@ pub fn actions(
     Ok(result)
 }
 
+// getTransaction returns the pinned network transaction. Its claims name
+// full verifier hashes. Never unpack the unrelated claims or action payloads.
+mod authorized {
+    use psibase::{
+        call_or_abort, get_service, services::transact, Action, ActionPsszAccessors, Checksum256,
+        ServiceWrapper, Tapos,
+    };
+
+    #[derive(psio::PsszPack)]
+    struct Claim {
+        verifier: Checksum256,
+        raw_data: Vec<u8>,
+    }
+
+    #[derive(psio::PsszPack, psio::PsszView)]
+    struct Transaction {
+        tapos: Tapos,
+        actions: Vec<Action>,
+        claims: Vec<Claim>,
+    }
+
+    pub fn transaction() -> Vec<u8> {
+        let action = transact::Wrapper::pack_from(get_service()).getTransaction();
+        call_or_abort(action.sender, action.service, action.method, &action.rawData, 0)
+    }
+
+    pub fn contains(transaction: &[u8], required: &[Action]) -> bool {
+        let actions = psio::PsszView::<Transaction>::trusted(transaction).actions();
+        if required.is_empty() || required.len() > actions.len() {
+            return false;
+        }
+        (0..=actions.len() - required.len()).any(|start| {
+            required.iter().enumerate().all(|(offset, expected)| {
+                let action = actions.get(start + offset);
+                action.sender().bytes() == expected.sender.value.to_le_bytes()
+                    && action.service().bytes() == expected.service.value.to_le_bytes()
+                    && action.method().bytes() == expected.method.value.to_le_bytes()
+                    && action.rawData().bytes() == expected.rawData.as_slice()
+            })
+        })
+    }
+}
+
 pub fn check_install(owner: AccountNumber, folder: &str, expected: &str, texts: &[String]) -> Result<(), &'static str> {
     use psibase::{DbId, KvHandle, KvMode};
     if crate::atomic_release::release_path(folder).is_none() || expected.len() != 59 {
@@ -141,10 +184,10 @@ pub fn check_install(owner: AccountNumber, folder: &str, expected: &str, texts: 
         }
         hashes.push(row.codeHash);
     }
-    let tx = psibase::services::transact::Wrapper::call().getTransaction();
+    let tx = authorized::transaction();
     for delegated in [true, false] {
         let required = actions(owner, folder, expected, &hashes, texts, delegated)?;
-        if tx.actions.windows(required.len()).any(|w| w == required) {
+        if authorized::contains(&tx, &required) {
             return Ok(());
         }
     }
