@@ -2,10 +2,70 @@
   "format": 1,
   "interfaces": {
     "accounts": {
-      "sha256": "fb6792a9f45e35316fc6e475f5d70a78b3ecbc6d8305abb24d1e0a62a51f0f97",
+      "sha256": "e15e29bf370f7481f26d4d4de3352febd978ddda6e6f881264689e8ab7f4bbcc",
       "methods": [
         "getAuthOf",
         "preapproveAcc"
+      ]
+    },
+    "auth-delg": {
+      "sha256": "e2ff4358674f4d99e892ac7bfc459f8a9d8df24b39c218a88a707b68fce77006",
+      "methods": [
+        "actAs",
+        "getOwner",
+        "newAccount"
+      ]
+    },
+    "auth-sig": {
+      "sha256": "889e9a6605dff34b7645ca51ec7bb46e5c1bb48c9115bcd6bc7aa246f48918c7",
+      "methods": [
+        "getRecord"
+      ]
+    },
+    "events": {
+      "sha256": "fdbd0224d3507a9d3b884cebeba19b2ef1860597ebf8546f76294698c75d0dad",
+      "methods": [
+        "merkleOpen"
+      ]
+    },
+    "events+1": {
+      "sha256": "5e0a6dc41dd35642678d4b15705c9550aa9be32008d68e6e5b566156cb9fb698",
+      "methods": [
+        "sqlQuery"
+      ]
+    },
+    "http": {
+      "sha256": "723d68f8dd72d9331cc75446bc291b287dba4cdcc8c61985cf28db2d9aae7a06",
+      "methods": [
+        "getServer",
+        "registerServer"
+      ]
+    },
+    "ipfs": {
+      "sha256": "e682c4e67ac032ea6d991cf9dc3c9bda6b427d914356928dc5b6165ef2c11c26",
+      "methods": [
+        "deploy",
+        "releaseSite"
+      ]
+    },
+    "ipfs+1": {
+      "sha256": "a220c617830dcf8550c4a39c596c652485852d72ac5ab83e9fe8778fe127424c",
+      "methods": [
+        "resolve",
+        "serveSite"
+      ]
+    },
+    "merkle": {
+      "sha256": "cf0a43637c67ce7b26b2131ba24a88b7adb3bd1d123015e5b28a46968513d89a",
+      "methods": [
+        "emit"
+      ]
+    },
+    "packages": {
+      "sha256": "6e0bfe8b7dfc1295b2f3ea102061717e217d08bac84cb426b18019a489985695",
+      "methods": [
+        "getSchema",
+        "setSchema"
       ]
     },
     "profiles": {
@@ -13,7 +73,219 @@
       "methods": [
         "getProfile"
       ]
+    },
+    "setcode": {
+      "sha256": "ba8242b4bc3a24bc222af02a2666caa8f1470fae75d09b9bb13eecc3f0b03d21",
+      "methods": [
+        "authCode",
+        "setCode"
+      ]
+    },
+    "sites": {
+      "sha256": "9653b7b29b55ce46c23f93a421f2f0219a124977a47f0cd404eb3eef0b4c716f",
+      "methods": [
+        "remove",
+        "storeSys"
+      ]
+    },
+    "transact": {
+      "sha256": "6bd0db7c03f7c0dd5220d5905b573d00117c7cc2eb6150e7a5b6fcef6e67e387",
+      "methods": [
+        "currentBlock",
+        "getTransaction"
+      ]
+    },
+    "vserver": {
+      "sha256": "bd6a1dc2f4638648a96b56873c7f2775c154c57ea6cd4de660b4345aa243549b",
+      "methods": [
+        "get_disk_cost",
+        "is_billing_enabled"
+      ]
+    },
+    "appstore": {
+      "sha256": "1774dbbfbb4ece28751d1b1dd1a1072c86f737e9205334006c4e07d1375e0163",
+      "methods": [
+        "release"
+      ]
     }
   },
-  "libraries": {}
+  "libraries": {},
+  "packages": {
+    "deps/accounts": {
+      "publisher": "accounts",
+      "handle": "bafybeidripnnmkgpfuoexfr7fhojufs5ffiztgpnivhdqbn64v2iyddise",
+      "revision": "88928fd7378b36b326af0baea4b7dd5c949ed385",
+      "locations": [
+        "https://github.com/gofractally/accounts/tree/88928fd7378b36b326af0baea4b7dd5c949ed385/deps/accounts"
+      ]
+    },
+    "deps/appstore": {
+      "publisher": "appstore",
+      "handle": "bafybeifjun5jdryqlwaspps4fqkyakyumr2ejfnh6lhuswwkr2yb3w3sp4",
+      "revision": "418a76d2931fc8ecbf02b360d7cf1e7b1bf78958",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/418a76d2931fc8ecbf02b360d7cf1e7b1bf78958/deps/appstore"
+      ]
+    },
+    "deps/auth-delg": {
+      "publisher": "auth-delg",
+      "handle": "bafybeicmusxnqwqc2eqov7nztfwghicfhygtpb22tmntdkbexto2s5a4sa",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/auth-delg"
+      ]
+    },
+    "deps/auth-sig": {
+      "publisher": "auth-sig",
+      "handle": "bafybeiglpgoklm5wpx2hu3xwqueosy7k4ze6y2qh3qq42hshiqyg7lt4f4",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/auth-sig"
+      ]
+    },
+    "deps/events": {
+      "publisher": "events",
+      "handle": "bafybeiccwl7jy5sx4op6qczptqdysdbtup2u4rglryw7kezp3naw7gywae",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/events"
+      ]
+    },
+    "deps/events+1": {
+      "publisher": "events+1",
+      "handle": "bafybeifsowcciibohfkspzuab4r2rr2zgn6bhkzsyse7nmkiiqof2eyh7q",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/events+1"
+      ]
+    },
+    "deps/http": {
+      "publisher": "http",
+      "handle": "bafybeihgagwbnpuhu7hwm2u76q7jlhekfbsvuqbd2wreuflxn4vjton5jm",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/http"
+      ]
+    },
+    "deps/ipfs": {
+      "publisher": "ipfs",
+      "handle": "bafybeicvj53e4a4amgft3jbsyrouwxycdia3c43de5vup2sv6aa33ial4m",
+      "revision": "438949b575db9472e9f579616d5fb5f7041c41ef",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/deps/ipfs"
+      ]
+    },
+    "deps/ipfs+1": {
+      "publisher": "ipfs+1",
+      "handle": "bafybeibejto2qrwpj4j2ruaw64fudar7fu66a7esz6y3zcb6adijl266eq",
+      "revision": "438949b575db9472e9f579616d5fb5f7041c41ef",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/deps/ipfs+1"
+      ]
+    },
+    "deps/merkle": {
+      "publisher": "merkle",
+      "handle": "bafybeieqluvrvoiloomv5hfkqstjxguh3leejexpw6d53h6z6ogb4jf5o4",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/merkle"
+      ]
+    },
+    "deps/packages": {
+      "publisher": "packages",
+      "handle": "bafybeib5jzcy4f6lanpmjipqc4mchx7ocxbulrvomysanbawubyhyv7cva",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/packages"
+      ]
+    },
+    "deps/profiles": {
+      "publisher": "profiles",
+      "handle": "bafybeia6ldvkyxwcrmthrb4d6cbcbivlm2hbclhxg5rfpr54vnxt2aledq",
+      "revision": "da476007018656f2cd9b23a6a9cd482fe90e4310",
+      "locations": [
+        "https://github.com/gofractally/profiles/tree/da476007018656f2cd9b23a6a9cd482fe90e4310/deps/profiles"
+      ]
+    },
+    "deps/setcode": {
+      "publisher": "setcode",
+      "handle": "bafybeihkokvmclja2zbkvgfub5ztoql423edb5blq6lnyca2fugp7aoeem",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/setcode"
+      ]
+    },
+    "deps/sites": {
+      "publisher": "sites",
+      "handle": "bafybeih67fespmlza6ateqxokifevngpe752z4xahrqjkykwi7fvp7wkxi",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/sites"
+      ]
+    },
+    "deps/transact": {
+      "publisher": "transact",
+      "handle": "bafybeigk5pry5jyakhb4twj2hnz35dflgsmreoeqrk5xk23bpcaxcy4qoe",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/transact"
+      ]
+    },
+    "deps/vserver": {
+      "publisher": "vserver",
+      "handle": "bafybeiey52zhkbiglo7ccivmgfyjrmexuz7f56yxq54sdxms4fqiplz6aa",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/vserver"
+      ]
+    },
+    "inputs/web": {
+      "publisher": "appstore",
+      "handle": "bafybeiae5l2f3vt7c47mnjpl44e7u62mik4me7cdnlnt6yz5ufxp2l3ayi",
+      "revision": "9b994a3f66905a7b8a194070fe7235efde256ade",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/9b994a3f66905a7b8a194070fe7235efde256ade/inputs/web"
+      ]
+    },
+    "libraries/ipfs": {
+      "publisher": "ipfs",
+      "handle": "bafybeiebynrwmysi374zke7jd4gefzbs24yum4nwkt2jhsi45nujnkdrja",
+      "revision": "438949b575db9472e9f579616d5fb5f7041c41ef",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/libraries/ipfs"
+      ]
+    },
+    "libraries/ipfs-core": {
+      "publisher": "ipfs",
+      "handle": "bafybeifjzj5fja2u5flx6iuqdsmr7mh57hrzajdzhzmqo52t2flwbt4ooa",
+      "revision": "438949b575db9472e9f579616d5fb5f7041c41ef",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/libraries/ipfs-core"
+      ]
+    },
+    "libraries/profiles": {
+      "publisher": "profiles",
+      "handle": "bafybeigsvrjxa3hkwmnxir3sefhczhs5mdhk7oaaehw3hnkqos2tg6ru6q",
+      "revision": "da476007018656f2cd9b23a6a9cd482fe90e4310",
+      "locations": [
+        "https://github.com/gofractally/profiles/tree/da476007018656f2cd9b23a6a9cd482fe90e4310/libraries/profiles"
+      ]
+    },
+    "libraries/profiles-core": {
+      "publisher": "profiles",
+      "handle": "bafybeihzfqrwps276wmidiwntsccrooyu5s4727fpr3qjwmp7abvkxxgiu",
+      "revision": "da476007018656f2cd9b23a6a9cd482fe90e4310",
+      "locations": [
+        "https://github.com/gofractally/profiles/tree/da476007018656f2cd9b23a6a9cd482fe90e4310/libraries/profiles-core"
+      ]
+    },
+    "libraries/r-ipfs": {
+      "publisher": "ipfs",
+      "handle": "bafybeif7uyuopmca64zlgjd46ow7bxc6pmm3ckuz3ivkreihc6uxynsw6u",
+      "revision": "438949b575db9472e9f579616d5fb5f7041c41ef",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/libraries/r-ipfs"
+      ]
+    }
+  }
 }

@@ -281,7 +281,7 @@ mod service {
             ""
         };
         let sql = format!(
-            "SELECT r.id AS id, b.blockNum AS block FROM \
+            "SELECT b.blockNum AS block FROM \
              (SELECT ROWID AS id FROM \"history.appstore.{event}\" {of}\
              ORDER BY ROWID DESC LIMIT 1) r \
              LEFT JOIN \"history.transact.blockStart\" b ON b.ROWID=(\
@@ -295,15 +295,13 @@ mod service {
                 .map(|account| account.to_string().into())
                 .collect(),
         );
-        let rows: serde_json::Value = serde_json::from_slice(&json).unwrap_or_default();
-        let number = |value: &serde_json::Value| {
-            value
-                .as_u64()
-                .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
-        };
-        rows.get(0)
-            .and_then(|row| number(&row["block"]))
-            .and_then(|block| u32::try_from(block).ok())
+        #[derive(psio::JsonText)]
+        struct LastEvent {
+            block: Option<u32>,
+        }
+        psio::from_ijson::<Vec<LastEvent>>(&json)
+            .ok()
+            .and_then(|rows| rows.first()?.block)
             .unwrap_or(0)
     }
 
