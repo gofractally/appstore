@@ -286,6 +286,38 @@
       "locations": [
         "https://github.com/gofractally/ipfs/tree/438949b575db9472e9f579616d5fb5f7041c41ef/libraries/r-ipfs"
       ]
+    },
+    "ui/common": {
+      "publisher": "appstore",
+      "handle": "bafybeifreo4jxrxl2q6o23jntn4lpvqmd6ydmkzficsgtqmp23zfqf6s5q",
+      "revision": "95d6f9c7e2b23709c4a33c940067235d5c8cbd49",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/95d6f9c7e2b23709c4a33c940067235d5c8cbd49/ui/common"
+      ]
+    },
+    "tests/vendor": {
+      "publisher": "appstore",
+      "handle": "bafybeieo2zmdcssfpdigwdhmugj7ywn6y34qyi6v47l5j6e2piwopuxxeq",
+      "revision": "95d6f9c7e2b23709c4a33c940067235d5c8cbd49",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/95d6f9c7e2b23709c4a33c940067235d5c8cbd49/tests/vendor"
+      ]
+    },
+    "tests/psio": {
+      "publisher": "appstore",
+      "handle": "bafybeif5pf35mvy6zll6spn5ghlgpnltcuai2mf54ahlq7pppqkwyeiooi",
+      "revision": "95d6f9c7e2b23709c4a33c940067235d5c8cbd49",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/95d6f9c7e2b23709c4a33c940067235d5c8cbd49/tests/psio"
+      ]
+    },
+    "libraries/appstore-client-api": {
+      "publisher": "appstore",
+      "handle": "bafybeicrc7m2lx5nnumkztj3ksdimgsoac5dh5stbrdbu2sybrprtf6c6m",
+      "revision": "418a76d2931fc8ecbf02b360d7cf1e7b1bf78958",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/418a76d2931fc8ecbf02b360d7cf1e7b1bf78958/libraries/appstore-client-api"
+      ]
     }
   }
 }

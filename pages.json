@@ -1,5 +1,6 @@
 {
   "format": 1,
   "layout": "bundle",
-  "approval": true
+  "approval": true,
+  "api": "appstore-client-api"
 }
