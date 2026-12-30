@@ -1,9 +1,9 @@
 {
-  "source": "c7b2eb1cc9fd8b6fa2fd81d0ae11292747dd0ea5",
+  "source": "2802d8a3f7c39d68892b9798a279f46ce0901d43",
   "packages": {
-    "deps/appstore": "bafybeies7rkv53pu3rc7asbxslz2wyzk77q4n3qkrxb3poa5rzjosdwkcm",
+    "deps/appstore": "bafybeifjun5jdryqlwaspps4fqkyakyumr2ejfnh6lhuswwkr2yb3w3sp4",
     "inputs/web": "bafybeiae5l2f3vt7c47mnjpl44e7u62mik4me7cdnlnt6yz5ufxp2l3ayi",
-    "libraries/appstore-client-api": "bafybeievgixshrwwnkoi5btf5hi56e5s2jbvzdxzra4g52647rwqbixpxe"
+    "libraries/appstore-client-api": "bafybeicrc7m2lx5nnumkztj3ksdimgsoac5dh5stbrdbu2sybrprtf6c6m"
   },
   "contracts": {
     "appstore": {

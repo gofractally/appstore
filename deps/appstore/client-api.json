@@ -5,10 +5,6 @@
       "name": "request_release",
       "args": [
         {
-          "name": "tx",
-          "type": "u64"
-        },
-        {
           "name": "name",
           "type": "String"
         },
@@ -52,10 +48,6 @@
       "interface": "appstore",
       "name": "request_listing",
       "args": [
-        {
-          "name": "tx",
-          "type": "u64"
-        },
         {
           "name": "name",
           "type": "String"
@@ -104,10 +96,6 @@
       "interface": "appstore",
       "name": "request_install",
       "args": [
-        {
-          "name": "tx",
-          "type": "u64"
-        },
         {
           "name": "name",
           "type": "String"

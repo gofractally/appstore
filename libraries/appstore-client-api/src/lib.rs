@@ -243,18 +243,18 @@ interface! {
 
         /// Another app's plugin asks to publish one named release from
         /// its own folder in Files, in the transaction it opened.
-        fn request_release(tx: u64, name: String, expected: String);
+        fn request_release(name: String, expected: String);
         /// The store's own approval page reads and decides a pending release.
         fn release_request(id: String) -> ReleaseRequest;
         fn answer_release(id: String, allow: bool);
         /// Publish the site and opt into or update its /site listing atomically.
-        fn request_listing(tx: u64, name: String, expected: String, listing: Listing);
+        fn request_listing(name: String, expected: String, listing: Listing);
         /// Review all fields. A legacy site-only approval cannot authorize a listing.
         fn publication_request(id: String) -> Publication;
         fn answer_listing(id: String, allow: bool);
 
         /// Explicit install approval is distinct from a site or listing approval.
-        fn request_install(tx: u64, name: String, expected: String, listing: Option<Listing>, modules: Modules);
+        fn request_install(name: String, expected: String, listing: Option<Listing>, modules: Modules);
         fn installation_request(id: String) -> Installation;
         fn answer_install(id: String, allow: bool);
 
