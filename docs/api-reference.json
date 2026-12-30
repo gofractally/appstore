@@ -395,17 +395,16 @@
       }
     },
     "schema/client-api.json": {
-      "sha256": "16b4cb6f54f91ec812cdd9b2e17ad7d1cedc047dd53095e48cd9d450c08902f0",
+      "sha256": "8325a119cea661467185be7b6b8ecdd400c523909c9e1775295110f49f2dedcb",
       "entries": {
         "Client/appstore/request_release": {
           "description": "Ask the App Store to release a website from the calling app’s Files folder. Only a direct request from the originating plugin is accepted. Retry with the same folder and CID after the publisher responds.",
           "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
             "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
             "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same."
           },
           "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{\"tx\":7,\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"}"
+          "example": "{\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\"}"
         },
         "Client/appstore/release_request": {
           "description": "Load a pending site-only approval for the trusted App Store prompt. Requests that also change listing fields or code must use the matching review interface.",
@@ -427,13 +426,12 @@
         "Client/appstore/request_listing": {
           "description": "Request publication and a listing update in the same transaction. The App Store checks the card before opening a prompt, and any edits require another review.",
           "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
             "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
             "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
             "listing": "Public card containing title, summary and a category key. The publisher must approve these exact values."
           },
           "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{\"tx\":7,\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\",\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}}"
+          "example": "{\"name\":\"release-42\",\"expected\":\"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu\",\"listing\":{\"title\":\"Event passes\",\"summary\":\"Keep your passes together.\",\"category\":\"tools\"}}"
         },
         "Client/appstore/publication_request": {
           "description": "Inspect a pending website request, with or without an updated card. Use installation_request for a release containing executable services.",
@@ -455,14 +453,13 @@
         "Client/appstore/request_install": {
           "description": "Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The transaction covers the primary service and each approved query, index or validator subaccount.",
           "params": {
-            "tx": "Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.",
             "name": "Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.",
             "expected": "Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.",
             "listing": "Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.",
             "modules": "The 32-byte digest of each stored module paired with its exact schema text. Place the primary service first, then each remaining subaccount in ascending order. The combined schema limit is 256 KiB."
           },
           "returns": "The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.",
-          "example": "{ tx, name: \"release-42\", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }"
+          "example": "{ name: \"release-42\", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }"
         },
         "Client/appstore/installation_request": {
           "description": "Read what the user is about to authorize. The trusted approval view can inspect any current publication. Check that service and schema fingerprints correspond to the reviewed build.",
@@ -869,7 +866,7 @@
     "schema/appstore.json": "9f262e6e606a6265975763355ec137fa1c4e4696679be615dd71522bd4c5d38a",
     "schema/schema.graphql": "88ac8e75d2bb50301dbca341e2e9047d7f6ecec65c01ff704666990f536d97ba",
     "schema/appstore+1.json": "2940e6a1fbcb0e02ebeb1bb0a5b535fb71af1cfae8b8b654cd9f1ecad9c808d2",
-    "schema/client-api.json": "16b4cb6f54f91ec812cdd9b2e17ad7d1cedc047dd53095e48cd9d450c08902f0",
+    "schema/client-api.json": "8325a119cea661467185be7b6b8ecdd400c523909c9e1775295110f49f2dedcb",
     "schema/live.bin": "fe4d535e1c4939c3d4838aa1484a62fcbd28c2a0fde251dd38ad1ec567213dcc",
     "schema/live.graphql": "a48316b4e9262985903caf1e1ac0020d59916b82e5b1000ee21b6e9b702aee9c",
     "schema/client.json": "9dd3d760da30bb422539c2ff5a375caadf54fcd3473006c69245afc2077a32b9",

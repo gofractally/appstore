@@ -364,18 +364,17 @@ Public update to the network’s default dock. Recalculate each account’s own 
 
 ### request_release
 
-`request_release(tx: u64, name: String, expected: String)`
+`request_release(name: String, expected: String)`
 
 Ask the App Store to release a website from the calling app’s Files folder. Only a direct request from the originating plugin is accepted. Retry with the same folder and CID after the publisher responds.
 
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
 - **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
 - **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
 
 **Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
 
 ```
-{"tx":7,"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"}
+{"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu"}
 ```
 
 ### release_request
@@ -409,11 +408,10 @@ Accept or decline the currently displayed site-only request. The ID and scope mu
 
 ### request_listing
 
-`request_listing(tx: u64, name: String, expected: String, listing: Listing)`
+`request_listing(name: String, expected: String, listing: Listing)`
 
 Request publication and a listing update in the same transaction. The App Store checks the card before opening a prompt, and any edits require another review.
 
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
 - **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
 - **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
 - **listing**  Public card containing title, summary and a category key. The publisher must approve these exact values.
@@ -421,7 +419,7 @@ Request publication and a listing update in the same transaction. The App Store 
 **Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
 
 ```
-{"tx":7,"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu","listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}}
+{"name":"release-42","expected":"bafybeih5pu37mgw5b2qghjtwywluawwxiun3ihpyp5kupk7sgzktapcncu","listing":{"title":"Event passes","summary":"Keep your passes together.","category":"tools"}}
 ```
 
 ### publication_request
@@ -455,11 +453,10 @@ Record the publisher’s decision on the website and catalog card together. This
 
 ### request_install
 
-`request_install(tx: u64, name: String, expected: String, listing: Option<Listing>, modules: Modules)`
+`request_install(name: String, expected: String, listing: Option<Listing>, modules: Modules)`
 
 Request one atomic service upgrade and website release. The owner reviews the exact module and schema fingerprints. The transaction covers the primary service and each approved query, index or validator subaccount.
 
-- **tx**  Handle of the active transaction opened by the calling app’s own plugin. The publisher submits it after approval.
 - **name**  Single folder name under /apps/<calling-app>/ in the signed-in account’s Files. Use 1–255 ASCII letters, digits, underscores, dots or hyphens. Begin with a letter, digit or underscore.
 - **expected**  Exact 59-character folder CID shown at approval. A different CID stops the release even if the path stayed the same.
 - **listing**  Public card containing title, summary and a category key. The publisher must approve these exact values. Omit the value when no listing change is requested.
@@ -468,7 +465,7 @@ Request one atomic service upgrade and website release. The owner reviews the ex
 **Returns**  The matching request is appended to the caller’s transaction on an approved retry. A pending request asks for user interaction. A refusal or stale request cannot authorize publication.
 
 ```
-{ tx, name: "release-42", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }
+{ name: "release-42", expected: stagedCid, listing: null, modules: { hashes: [Array.from(serviceSha256)], schemas: [serviceSchemaText] } }
 ```
 
 ### installation_request

@@ -105,7 +105,6 @@ async fn present(request: &ReleaseRequest) -> Result<()> {
 }
 
 pub async fn request_release(
-    tx: u64,
     name: String,
     expected: String,
     listing: Option<Listing>,
@@ -149,6 +148,11 @@ pub async fn request_release(
         appstore::install::actions(owner, &folder, &expected, &inputs.hashes, &inputs.schemas, true)
             .map_err(Error::new)
     }).transpose()?;
+    // Resolve the calling plugin's open transaction here. The full release
+    // and listing must still be appended together in one broker call.
+    let tx = host::proxy().tx_callers().await?.ok_or_else(|| {
+        Error::new("Open a transaction before requesting a release.")
+    })?;
     let table = Table::<Approval>::new();
     let previous = table.get(&account).await?;
     let mut request = ReleaseRequest {

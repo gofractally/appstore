@@ -221,8 +221,8 @@ impl ApiHandler for Store {
         Ok(())
     }
 
-    async fn request_release(&self, tx: u64, name: String, expected: String) -> Result<()> {
-        release::request_release(tx, name, expected, None, None).await
+    async fn request_release(&self, name: String, expected: String) -> Result<()> {
+        release::request_release(name, expected, None, None).await
     }
 
     async fn release_request(&self, id: String) -> Result<api::ReleaseRequest> {
@@ -237,12 +237,11 @@ impl ApiHandler for Store {
 
     async fn request_listing(
         &self,
-        tx: u64,
         name: String,
         expected: String,
         listing: api::Listing,
     ) -> Result<()> {
-        release::request_release(tx, name, expected, Some(listing), None).await
+        release::request_release(name, expected, Some(listing), None).await
     }
 
     async fn publication_request(&self, id: String) -> Result<api::Publication> {
@@ -258,8 +257,8 @@ impl ApiHandler for Store {
         release::answer(id, allow, Some(true)).await
     }
 
-    async fn request_install(&self, tx: u64, name: String, expected: String, listing: Option<api::Listing>, modules: api::Modules) -> Result<()> {
-        release::request_release(tx, name, expected, listing, Some(modules)).await
+    async fn request_install(&self, name: String, expected: String, listing: Option<api::Listing>, modules: api::Modules) -> Result<()> {
+        release::request_release(name, expected, listing, Some(modules)).await
     }
 
     async fn installation_request(&self, id: String) -> Result<api::Installation> {
